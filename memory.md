@@ -4,7 +4,7 @@ Last reviewed: 2026-12-15. This is the canonical project memory. The latest date
 
 ## Sharing and booking review — 2026-12-15
 
-- Keep public coming-soon mode at 1. Review the underlying site through an admin session or a browser-local flag override. No new public bypass was added.
+- After the review, the owner requested public testing. Set `public/maintenance.txt` to 0 and keep the coming-soon page and pre-registration form intact. To restore them, set the flag to 1 and run `npm run deploy:maintenance`.
 - Open Graph, Twitter and structured data use `public/assets/social/growpoint-mentors.jpg` from `design/share-card.html`. Keep the original campaign media intact and out of social metadata and dashboards. Smoke checks now verify the card in raw HTML and fetch the JPEG. Public profile sharing uses a canonical URL, respects cancelled shares and offers manual copy when clipboard access fails.
 - Directory search comes before topics. Returning from a profile restores applied filters. On a 390px viewport, search moved from 1,468px to 260px down the page. A profile header shortcut opens the booking calendar. The client dashboard skips the expert-only lookup.
 - Anonymous slot selection survives sign-in for up to 15 minutes in the current tab. Require an explicit selection if the slot or free-session eligibility changes. Keep booking errors inline and retain the draft note. User-facing deletion copy now explains that booking history retains internal participant identifiers. Storage and consent rules are unchanged.

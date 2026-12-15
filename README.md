@@ -1,6 +1,6 @@
 # GrowPoint
 
-**Public presentation currently uses coming-soon mode:** an animated blurred preview, “Очаквайте скоро” tape and private pre-registration form. Signed-in admins keep access. See [the switch and CSV download instructions](#coming-soon-mode-and-private-pre-registration).
+The [maintenance switch](public/maintenance.txt) controls whether visitors see the marketplace (`0`) or the “Очаквайте скоро” page with private pre-registration (`1`). See [the switch and CSV download instructions](#coming-soon-mode-and-private-pre-registration).
 
 When coming-soon mode is off, the homepage presents [The Privileged Company](https://www.growpoint.bg/consultants/the-privileged-company) in the Spotlight banner and [Dimitar Todorov](https://www.growpoint.bg/consultants/dimitar-todorov) as a featured GrowPoint Superstar mentor. Dimitar's owner-supplied background is Cloud Architect / SRE / AIOps Engineer with 10 years of experience; his realistic AI portrait is disclosed in the biography. Promotional packages are admin-granted. The earlier fictional demonstration profile is hidden. Dimitar's profile is 100% complete with weekend availability at 09:00–17:00 Sofia time through 23 January 2027. These are fixed dates from the editor's 12-week batch, not a permanent recurring rule. The education section transparently says specific diplomas/certifications are not published; no credentials are invented.
 
