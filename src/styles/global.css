@@ -2281,7 +2281,7 @@ textarea {
 
 #directory-results { scroll-margin-top: 88px; }
 .directory-switches .shortcut-chip { min-height: 44px; }
-.directory-results-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 18px 0 0; }
+.directory-results-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin: 18px 0 0; }
 .directory-results-heading h2 { margin: 0; font-size: clamp(1.3rem, 2.5vw, 1.8rem); }
 .directory-results-heading p, .directory-results-note { color: var(--muted); line-height: 1.6; }
 .directory-results-heading p { margin: 0; white-space: nowrap; }
@@ -11701,7 +11701,7 @@ body { font-family: var(--ui-font); }
 .directory-results-note summary::before { content: "+"; font-size: 1.1rem; }
 .directory-results-note[open] summary::before { content: "−"; }
 .directory-results-note p { max-width: 68ch; margin: 0 0 8px; }
-.directory-results-heading h2 { overflow-wrap: anywhere; }
+.directory-results-heading h2 { overflow-wrap: anywhere; scroll-margin-top: 96px; }
 .directory-controls { gap: 12px; margin-bottom: 10px; }
 #directory-results .consultant-grid--directory {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));

@@ -38,7 +38,7 @@ Admins use **Предварителни регистрации → Изтегл�
 
 ## Finding the next step
 
-Visitors can search on the [homepage](https://www.growpoint.bg/), browse by goal or open the [directory](https://www.growpoint.bg/users). The homepage shows only topics with matching public experts and a count for each. All six topics remain in the directory. Prospective mentors and consultants can [request an invitation](https://www.growpoint.bg/contact?topic=expert). The form prepares an email draft for the visitor to review and send.
+Visitors can search on the [homepage](https://www.growpoint.bg/), browse by goal or open the [directory](https://www.growpoint.bg/users). Homepage topics show a real profile count or a clearly marked example. All six topics remain in the directory. Prospective mentors and consultants can [request an invitation](https://www.growpoint.bg/contact?topic=expert). The form prepares an email draft for the visitor to review and send.
 
 - **Find a match.** Topic filters use the expert’s headline, tags, specializations and session topics. Incidental words in a biography do not establish expertise. Search and city edits apply on submission. Filters can be removed individually or cleared together.
 - **Compare experts.** The directory shows duration, price or a price-on-request label, and upcoming times. The 4.5+ filter requires reviews. Package priority applies within matching results. The seven-day filter includes bookable times more than five minutes away.
@@ -47,17 +47,21 @@ Visitors can search on the [homepage](https://www.growpoint.bg/), browse by goal
 
 These changes use the existing API and add no recurring services. Conversion impact has not been measured.
 
-## Demonstration profile and homepage animation
+## Topic previews and homepage
 
-The homepage and catalogue now render **API-backed expert profiles only**. The six static fictional profiles have been retired; their old `/examples/:id` links redirect to the catalogue. Empty results and API failures remain explicit rather than being replaced with mock cards.
+The [directory](https://www.growpoint.bg/users) lists bookable experts from the public API first. A separate **Това може да си ти** section illustrates three topics while they have no public matches.
 
-An owner-supplied demonstration consultant has been filled through the normal profile forms, with an AI portrait, illustrative biography, and a conspicuous **Пример** label. It is a real application record, so it follows the same membership, visibility, booking, and statistics rules as other accounts; there is no hardcoded visibility bypass. It must have an active membership before it can appear publicly. Keep demonstration content labelled and never publish its login credentials. See [portrait provenance](docs/example-portraits.md), the [latest UX/QA report](docs/qa-2026-10-08.md) and the [3 October lifecycle QA](docs/qa-2026-10-03.md).
+| Topic | Example session |
+| --- | --- |
+| [Communication](https://www.growpoint.bg/users?persona=communication-growth) | Rehearse the opening minute of a presentation. |
+| [Finance](https://www.growpoint.bg/users?persona=finance) | Organize a monthly budget using example figures. |
+| [Creative skills](https://www.growpoint.bg/users?persona=creative-practical) | Select five photographs for a first portfolio. |
 
-Spotlight homepage banners show the existing profile portrait even without a cover image, plus up to three actual expertise topics and a profile link. Optional covers remain supported; failed images fall back gracefully without hiding the profile or its example disclosure. The layout stacks on mobile and supports both themes. No new media service or demonstration account is created.
+Each card carries a **Пример** label and uses the same [fictional portrait](public/assets/mentors/topic-preview.jpg) from the original GrowPoint design assets. Selecting it opens a session outline with links to request an expert invitation or browse real experts. Previews never enter accounts, ranking, reviews, availability, bookings or admin statistics. A public match automatically retires that topic’s example on the next catalogue refresh. Additional filters, pending requests and API failures suppress previews.
 
-The demonstration record now includes a professional Bulgarian biography, illustrative experience/qualifications, languages, expertise, intended clients and a before/during/after consultation guide. Fictional-person and AI-portrait disclosures remain explicit; no real employer, diploma, review or outcome is invented. Public pages preserve paragraph breaks and display the saved work approach, with a short header excerpt. Existing pricing, memberships, media and bookings are unchanged. Stored completeness is 100%, but there are currently no future bookable slots; none were fabricated to fill the calendar.
+Edit or remove a topic’s optional `preview` field in [personas.ts](src/lib/personas.ts) to change its example. No database changes are needed. The old `/examples/:id` links continue to redirect to the directory.
 
-The homepage uses a lightweight animated SVG: floating elements, a drawing growth curve, progress, and conversation dots. Animation pauses offscreen or in a hidden tab and respects reduced-motion preferences. The animation adds no AWS service or recurring compute job.
+Spotlight homepage banners use the expert’s portrait, optional cover, up to three expertise topics and a public profile link. The homepage SVG animation pauses offscreen or in a hidden tab and respects reduced-motion preferences.
 
 ## Admin statistics
 
@@ -275,6 +279,7 @@ Live checks use owner-supplied QA accounts and explicitly authorized disposable 
 
 | Area tested | Result | Remaining issue / scope |
 | --- | --- | --- |
+| Topic previews — 16 December | **324/324 regressions**. Chromium and WebKit verified category navigation, the shared image, invitation links, filters and return to bookable experts. | Replacement by a matching expert and failed API responses were simulated in the browser. No test accounts or bookings were created. |
 | [Search to booking and expert onboarding](https://github.com/Bobsnadenica/growpoint.bg/commit/069269f1) — 15 December | **321/321 regressions**, **27/27 local billing checks**. Live Chromium and WebKit each passed 76 checks. All four QA sign-ins, dashboard reads, selected-time recovery and sign-outs passed. | Automated accessibility scans covered 9 pages in two layouts. Live booking submission, file transfers, email delivery, social sign-in and payments were outside this pass. |
 | Sharing, discovery and booking — 15 December | **316/316 regressions** and **27/27 local billing checks** passed. Chromium and WebKit covered search, filters, sharing fallbacks and calendar navigation. Verified client, expert and admin sign-in and dashboard reads. A selected time in the following month survived client sign-in. | Mobile checks used browser viewports. Conflicting bookings, retries and availability changes used simulated responses. No live booking, email or charge was initiated. |
 | Coming soon and private pre-registration — 10 November | **313/313 regressions pass**; 320/390px and desktop UI checked, including typed-comment focus in light/dark themes. Live browser submission, independent saved-row readback, duplicate protection and authenticated direct CSV download pass. Anonymous export is rejected. Source assets match production; smoke **19/19**, HTTPS **4/4**, CI and legacy Pages pass; full Terraform plan has no changes | Mode **1** is live. Local mode **0** restoration passes; production was kept hidden. Synthetic test row/download removed and admin count returns to zero. Automatic 180-day expiry is configured, not a natural six-month timer test. No payment/email/account change. See [QA details](docs/qa-coming-soon-2026-11-10.md). |

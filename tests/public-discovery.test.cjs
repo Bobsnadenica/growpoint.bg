@@ -145,3 +145,58 @@ test("week filter excludes expired and too-close slots and keeps the selected fi
   assert.deepEqual(plain(build({kind:"mentor"})), {q:"AI", kind:"mentor", week:"1"});
   assert.deepEqual(plain(build({withinWeek:false})), {q:"AI"});
 });
+
+test("previews represent only unfilled topics and never add to public counts", () => {
+  const overview = run(fn("discoveryTopics"), { ...helpers(), personaPresets: presets });
+  const missing = items => Array.from(overview(items).filter(({count}) => !count), ({topic}) => topic.id);
+  const items = [expert("mentor", { tags: ["Кариера", "Бизнес", "AI"] })];
+  assert.deepEqual(missing(items), ["communication-growth", "finance", "creative-practical"]);
+  for (const [id, tag] of [["finance", "Финанси"], ["creative-practical", "Фотография"], ["communication-growth", "Презентации"]]) {
+    const actual = expert(id, { consultationTopics: [tag] });
+    items.push(actual);
+    assert.ok(!missing(items).includes(id));
+    assert.equal(overview(items).find(item => item.topic.id === id).count, 1);
+  }
+  assert.deepEqual(missing(items), []);
+  items.pop();
+  assert.deepEqual(missing(items), ["communication-growth"]);
+});
+
+test("filtered results, pending requests and API failures cannot surface samples", () => {
+  const show = find(node => ts.isVariableDeclaration(node) && node.name.getText(file) === "showPreviews");
+  const ready = { loading: false, error: "", query: "", city: "", kind: "all", recommendedOnly: false, withinWeek: false };
+  const enabled = overrides => Boolean(run(show.initializer, { ...ready, ...overrides }));
+  assert.equal(enabled({}), true);
+  for (const filter of [{loading:true}, {error:"Offline"}, {query:"AI"}, {city:"София"}, {kind:"mentor"}, {kind:"consultant"}, {recommendedOnly:true}, {withinWeek:true}]) {
+    assert.equal(enabled(filter), false);
+  }
+});
+
+test("preview cards share a local portrait and only link to topics, invitations and the directory", () => {
+  const { createElement } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { StaticRouter } = require("react-router-dom");
+  const exports = {};
+  const code = ts.transpileModule(source("src/app/components/TopicPreviews.tsx"), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
+  }).outputText;
+  vm.runInNewContext(code, { exports, require: name => name.endsWith(".css") ? {} : require(name) });
+  const render = (component, props) => renderToStaticMarkup(
+    createElement(StaticRouter, {location:"/users"}, createElement(component, props))
+  );
+  const topics = presets.filter(topic => topic.preview);
+  const list = render(exports.TopicPreviewList, { topics });
+  const portrait = "/assets/mentors/topic-preview.jpg";
+  assert.equal(readFileSync(require.resolve("../public" + portrait)).readUInt16BE(), 0xffd8);
+  assert.deepEqual(Array.from(list.matchAll(/<img[^>]*src="([^"]+)"/g), m => m[1]), Array.from(topics, () => portrait));
+  assert.match(list, /Това може да си ти/);
+  for (const { id, preview } of topics) {
+    assert.ok(list.includes(`href="/users?persona=${id}"`));
+    const detail = render(exports.TopicPreviewDetail, { preview });
+    assert.match(detail, /Примерен профил/);
+    assert.ok(detail.includes(preview.role));
+    assert.equal((detail.match(/<li>/g) || []).length, 3);
+    assert.deepEqual(Array.from(detail.matchAll(/href="([^"]+)"/g), m => m[1]), ["/contact?topic=expert", "/users"]);
+    assert.doesNotMatch(detail + list, /<form|<button|\/consultants\/|#booking|consultant-slot-pill|rating-pill/);
+  }
+});

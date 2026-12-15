@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import type { PersonaPreset } from "../../lib/personas";
+import { PreviewPortrait } from "./TopicPreviews";
 import "./HomeDiscovery.css";
 
 const topicGoals: Record<string, string> = {
@@ -54,7 +55,13 @@ export function HomeTopics({ topics }: { topics: { topic: PersonaPreset; count: 
               key={topic.id}
               to={`/users?persona=${encodeURIComponent(topic.id)}`}
             >
-              <span className="home-topic-link__code">{count} {count === 1 ? "профил" : "профила"}</span>
+              {count ? (
+                <span className="home-topic-link__code">{count} {count === 1 ? "профил" : "профила"}</span>
+              ) : (
+                <span className="home-topic-link__code home-topic-link__preview">
+                  <PreviewPortrait /> Пример
+                </span>
+              )}
               <span className="home-topic-link__arrow" aria-hidden="true">→</span>
               <span className="home-topic-link__copy">
                 <strong>{topic.name}</strong>

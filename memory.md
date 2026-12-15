@@ -1,6 +1,12 @@
 # GrowPoint working memory
 
-Last reviewed: 2026-12-15. This is the canonical project memory. The latest dated sections supersede conflicting historical claims.
+Last reviewed: 2026-12-16. This is the canonical project memory. The latest dated sections supersede conflicting historical claims.
+
+## Unfilled topic previews — 2026-12-16
+
+- The owner requested example entries using one existing image. Communication, finance and creative skills now have optional `preview` copy in `src/lib/personas.ts`. Reused the original fictional portrait from `public/assets/examples/portrait-5.jpg` in commit `30c0bbef`, byte for byte, as `public/assets/mentors/topic-preview.jpg`.
+- Display only for topics without a matching public expert after a successful catalogue read. The homepage uses a **Пример** label in place of a count. The directory separates **Това може да си ти** from real results. Each topic opens an example session and invitation link. Hide samples for additional filters and API errors. Restore real results automatically on the next refresh after a match appears.
+- Keep expert data, Spotlight, social metadata, accounts, statistics and booking actions API-only. Retired example URLs stay redirected. The 324 regression tests and both browser engines passed. Browser fixtures checked the transition from three unfilled topics to two and then none. No customer data or infrastructure changes.
 
 ## Directory and expert onboarding — 2026-12-15
 

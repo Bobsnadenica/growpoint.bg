@@ -55,6 +55,7 @@ import HeroAnimation from "./HeroAnimation";
 import ConsultantAvailabilityEditor from "../components/ConsultantAvailabilityEditor";
 import ScheduledDeletionPanel from "../components/ScheduledDeletionPanel";
 import { HomeGuide, HomeSearch, HomeTopics } from "../components/HomeDiscovery";
+import { TopicPreviewDetail, TopicPreviewList } from "../components/TopicPreviews";
 import { hasPendingAccountDeletion } from "../../lib/account-deletion";
 import SpotlightShowcase from "../components/SpotlightShowcase";
 import { ExpertBenefitsPanel } from "../components/ExpertBenefitsPanel";
@@ -997,6 +998,12 @@ function getPersonaMatch(persona: PersonaPreset | null, consultant: ConsultantPr
   } satisfies MatchInsight;
 }
 
+function discoveryTopics(consultants: ConsultantProfile[]) {
+  return personaPresets.map(topic => ({
+    topic, count: consultants.filter(expert => getPersonaMatch(topic, expert)).length
+  })).filter(({ count, topic }) => count > 0 || topic.preview);
+}
+
 function useViewerProfile() {
   const { user, token, loading: authLoading } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -1218,9 +1225,7 @@ export function HomePage() {
     };
   }, [publicRevision]);
 
-  const topics = useMemo(() => personaPresets.map(topic => ({
-    topic, count: homeConsultants.filter(expert => getPersonaMatch(topic, expert)).length
-  })).filter(item => item.count > 0), [homeConsultants]);
+  const topics = useMemo(() => discoveryTopics(homeConsultants), [homeConsultants]);
 
   const featured = useMemo(
     () =>
@@ -1270,7 +1275,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <HomeTopics topics={topics} />
+      {!homeLoading && !homeError && <HomeTopics topics={topics} />}
       <SpotlightShowcase profiles={homeConsultants} />
 
       {featured.length > 0 || !homeConsultants.length ? <section className="section">
@@ -1317,9 +1322,13 @@ export function UsersPage() {
   const [queryDraft, setQueryDraft] = useState(query);
   const [cityDraft, setCityDraft] = useState(city);
   const persona = getPersonaById(searchParams.get("persona"));
+  const previousTopic = useRef(persona);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
   const { user } = useAuth();
   const { profile } = useViewerProfile();
-  const [consultants, setConsultants] = useState<ConsultantProfile[]>([]);
+  const [{ consultants, complete }, setCatalogue] = useState<{ consultants: ConsultantProfile[]; complete: boolean }>({
+    consultants: [], complete: false
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -1329,15 +1338,19 @@ export function UsersPage() {
   }, [query, city]);
 
   useEffect(() => {
-    if (!persona) return;
+    // Topic links and the return to all experts can both stay on /users.
+    const changed = previousTopic.current !== persona;
+    previousTopic.current = persona;
+    if (!persona && !changed) return;
     const timer = window.setTimeout(() => {
-      document.getElementById("directory-results")?.scrollIntoView({
+      resultsHeading.current?.focus({ preventScroll: true });
+      resultsHeading.current?.scrollIntoView({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
         block: "start"
       });
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [persona?.id]);
+  }, [persona]);
 
   useEffect(() => {
     let mounted = true;
@@ -1347,7 +1360,7 @@ export function UsersPage() {
       .listConsultants({ query: directorySearchTerm(query), city })
       .then((items) => {
         if (mounted) {
-          setConsultants(items);
+          setCatalogue({ consultants: items, complete: !query && !city });
           setError("");
         }
       })
@@ -1416,6 +1429,15 @@ export function UsersPage() {
   if (recommendedOnly) activeFilters.push({ label: "С оценка 4.5+", clear: { recommendedOnly: false } });
   if (withinWeek) activeFilters.push({ label: "До 7 дни", clear: { withinWeek: false } });
   const hasActiveFilters = activeFilters.length > 0;
+  // Only an unfiltered response can establish that a topic has no public experts.
+  const previewTopics = useMemo(() => complete
+    ? discoveryTopics(consultants).filter(item => !item.count).map(item => item.topic)
+    : [], [consultants, complete]);
+  const showPreviews = !loading && !error && !query && !city && kind === "all" && !recommendedOnly && !withinWeek;
+  const preview = showPreviews && persona && previewTopics.includes(persona) ? persona.preview : undefined;
+  const resultsStatus = loading ? "Зареждаме профилите…"
+    : preview ? "Няма активни профили"
+    : `${visibleConsultants.length} ${visibleConsultants.length === 1 ? "профил" : "профила"}`;
   const resetFilters = () => applyDirectoryFilters({
     query: "", city: "", kind: "all", recommendedOnly: false, withinWeek: false, persona: null
   });
@@ -1611,8 +1633,8 @@ export function UsersPage() {
           ) : null}
 
           <div className="directory-results-heading">
-            <h2>{persona ? persona.name : "Експерти"}</h2>
-            {!error ? <p role="status" aria-live="polite">{loading ? "Зареждаме профилите…" : `${visibleConsultants.length} ${visibleConsultants.length === 1 ? "профил" : "профила"}`}</p> : null}
+            <h2 ref={resultsHeading} tabIndex={-1}>{persona ? persona.name : "Експерти"}</h2>
+            {!error && <p role="status" aria-live="polite">{resultsStatus}</p>}
           </div>
           {!loading && !error && visibleConsultants.length > 0 ? <details className="directory-results-note"><summary>Как са подредени?</summary><p>Първо се показват експертите с пакети Spotlight и Grow. След това се отчитат общите теми, подборът на екипа и оценките.</p></details> : null}
           {loading ? (
@@ -1624,7 +1646,7 @@ export function UsersPage() {
           ) : null}
           {error ? <div className="panel panel--error" role="alert">{error}</div> : null}
 
-          {!loading && !error && visibleConsultants.length === 0 ? (
+          {preview ? <TopicPreviewDetail preview={preview} /> : !loading && !error && visibleConsultants.length === 0 ? (
             <DirectoryFeedbackState
               tone="empty"
               title={hasActiveFilters ? "Все още няма съвпадения за това търсене." : "Новите експертни профили предстоят."}
@@ -1647,8 +1669,7 @@ export function UsersPage() {
               ))}
             </div>
           ) : null}
-
-
+          {showPreviews && !persona && previewTopics.length > 0 && <TopicPreviewList topics={previewTopics} />}
         </div>
       </section>
     </>
