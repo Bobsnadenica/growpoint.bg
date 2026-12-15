@@ -33,7 +33,8 @@ export default function ConsultantAvailabilityEditor({ availability, savedAvaila
   const dayHours = Array.from(new Set([...HOURS, ...availability.filter(slot => getAvailabilityDayKey(slot) === date).map(formatAvailabilityTimeLabel), ...occupiedSlots.filter(slot => getAvailabilityDayKey(slot) === date).map(formatAvailabilityTimeLabel)])).sort();
   const pattern = useMemo(() => generateAvailabilityPattern({ weekdays, hours, weeksAhead: weeks }), [weekdays, hours, weeks]);
   const patternResult = mergeEditorSlots(availability, pattern, occupiedSlots, sessionLengthMinutes);
-  const freeSlots = availability.filter(slot => new Date(slot).getTime() > Date.now() && !overlapsOccupiedSlot(slot, occupiedSlots, sessionLengthMinutes)).sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
+  const bookingCutoff = Date.now() + 5 * 60_000;
+  const freeSlots = availability.filter(slot => Date.parse(slot) > bookingCutoff && !overlapsOccupiedSlot(slot, occupiedSlots, sessionLengthMinutes)).sort((a, b) => Date.parse(a) - Date.parse(b));
   const freeCount = freeSlots.length;
 
   function announce(message: string, error = false) { setFeedback(message); setInvalid(error); }
@@ -63,11 +64,13 @@ export default function ConsultantAvailabilityEditor({ availability, savedAvaila
 
   return <section className="availability-editor" aria-label="Редактор на свободни часове" aria-busy={saving}>
     <header className="availability-editor__header">
-      <div><strong>Твоето време, твоят график</strong><p>Добави отделен ден или няколко седмици наведнъж.</p></div>
+      <div><strong>Кога си на разположение?</strong><p>Добави начални часове и запази профила си, за да се виждат в календара.</p></div>
     </header>
     <div className="availability-editor__overview">
-      <div className="availability-editor__overview-head"><span>Следваща възможност</span><span>{freeCount} свободни</span></div>
+      <div className="availability-editor__overview-head"><span>Следващ час</span><span>Свободни: {freeCount}</span></div>
       <strong>{freeSlots.length ? `${formatAvailabilityDayLabel(freeSlots[0])} · ${formatAvailabilityTimeLabel(freeSlots[0])}` : "Все още няма свободни часове"}</strong>
+      {freeCount > 1 && getAvailabilityDayKey(freeSlots[0]) !== getAvailabilityDayKey(freeSlots[freeCount - 1]) &&
+        <small>Последен ден със свободни часове · {formatAvailabilityDayLabel(freeSlots[freeCount - 1])}</small>}
       <small>Часова зона: {timezone}</small>
     </div>
     <div className="availability-editor__choices" aria-label="Начин за добавяне на часове">
@@ -104,7 +107,9 @@ export default function ConsultantAvailabilityEditor({ availability, savedAvaila
           <span>Начални часове</span>
           <div className="availability-editor__chips">{HOURS.map(hour => <button type="button" className={`pattern-chip${hours.includes(Number(hour.slice(0, 2))) ? " pattern-chip--active" : ""}`} key={hour} aria-pressed={hours.includes(Number(hour.slice(0, 2)))} onClick={() => setHours(toggle(hours, Number(hour.slice(0, 2))))}>{hour}</button>)}</div>
           <label>Период<select value={weeks} onChange={event => setWeeks(Number(event.target.value))}>{[1, 2, 4, 6, 8, 12, 14].map(value => <option value={value} key={value}>{value} {value === 1 ? "седмица" : "седмици"}</option>)}</select></label>
-          <p className="form-note">Следващите {weeks} {weeks === 1 ? "седмица" : "седмици"}: {patternResult.added} нови · {patternResult.duplicates} повторени · {patternResult.unavailable} заети/минали</p>
+          <p className="form-note" role="status">{pattern.length
+            ? `От ${formatAvailabilityDayLabel(pattern[0])} до ${formatAvailabilityDayLabel(pattern[pattern.length - 1])} · Нови: ${patternResult.added} · Повторени: ${patternResult.duplicates} · Заети или минали: ${patternResult.unavailable}`
+            : "Избери поне един ден и начален час в бъдещето."}</p>
           <p className="form-note">Часовете се добавят само за избрания период и не се удължават автоматично.</p>
           {patternResult.overLimit && <p className="form-note">Лимит: {AVAILABILITY_LIMIT} часа. Намали периода или избраните часове.</p>}
           <button type="button" className="ghost-button" disabled={!patternResult.added || patternResult.overLimit} onClick={() => add(pattern)}>Добави {patternResult.added} часа</button>
@@ -112,7 +117,7 @@ export default function ConsultantAvailabilityEditor({ availability, savedAvaila
       </div>
     </fieldset>
     {feedback && <p className={`availability-editor__feedback${invalid ? " availability-editor__feedback--error" : ""}`} role={invalid ? "alert" : "status"}>{feedback}</p>}
-    <p className="availability-editor__save-state" role="status">{saving ? "Записваме профила…" : changed ? "Има незаписани промени в часовете." : "Няма незаписани промени в часовете."}</p>
+    {(saving || changed) && <p className="availability-editor__save-state" role="status">{saving ? "Записваме профила…" : "Има незаписани промени в часовете."}</p>}
     {changed && <button type="submit" className="primary-button availability-editor__save" disabled={saving}>Запази профила и часовете</button>}
     {saveError && <p className="availability-editor__feedback availability-editor__feedback--error" role="alert">{saveError} Черновата е запазена тук. Провери заетите часове и опитай пак.</p>}
     <details className="availability-editor__schedule">

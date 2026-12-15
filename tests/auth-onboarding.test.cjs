@@ -324,3 +324,22 @@ test("modal keys isolate textarea focus, ignore inert parents and restore the tr
   assert.equal(document.body.style.overflow, "auto");
   assert.equal(document.activeElement, trigger);
 });
+
+test("an uninvited expert cannot start social registration with expert signup closed", async () => {
+  const context = {
+    ...authContext({role: "consultant"}), socialConfigured: true, activeTab: "register",
+    expertSignupEnabled: false, resolvedRedirect: "/dashboard", writeSocialAuthIntent() {},
+    loginWithProvider: async provider => context.calls.push(provider)
+  };
+  const submit = handler("handleSocialProvider", context);
+  await submit("google");
+  assert.deepEqual(context.calls, []);
+  assert.match(context.errors[0], /покана/);
+  context.readInviteToken = () => "sample-invitation";
+  await submit("google");
+  assert.deepEqual(context.calls, ["google"]);
+  context.readInviteToken = () => null;
+  context.expertSignupEnabled = true;
+  await submit("apple");
+  assert.deepEqual(context.calls, ["google", "apple"]);
+});

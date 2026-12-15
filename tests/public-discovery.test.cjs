@@ -70,7 +70,7 @@ test("actual directory ranking excludes unrelated paid experts and combines topi
 });
 
 test("committed URL filters preserve other selections and explicit reset removes all filters", () => {
-  const context = { query: "AI", city: "София", queryDraft: "unsubmitted query", cityDraft: "unsubmitted city", kind: "mentor", recommendedOnly: true, persona: { id: "ai-technology" } };
+  const context = { withinWeek: false, query: "AI", city: "София", queryDraft: "unsubmitted query", cityDraft: "unsubmitted city", kind: "mentor", recommendedOnly: true, persona: { id: "ai-technology" } };
   const build = run(fn("buildSearchParams"), context);
   assert.deepEqual(plain(build({ persona: "finance" })), { q: "AI", city: "София", kind: "mentor", recommended: "1", persona: "finance" });
   assert.deepEqual(plain(build({ query: "CV", city: "" })), { q: "CV", kind: "mentor", recommended: "1", persona: "ai-technology" });
@@ -85,7 +85,7 @@ test("committed URL filters preserve other selections and explicit reset removes
 
 test("native search submission trims and commits once while URL navigation resynchronizes drafts", () => {
   const calls = [];
-  const context = { query: "old", city: "old city", queryDraft: "  CV  ", cityDraft: "  София  ", kind: "mentor", recommendedOnly: true, persona: { id: "career-leadership" }, setSearchParams: value => calls.push(plain(value)) };
+  const context = { withinWeek: false, closeDirectoryFilters() {}, query: "old", city: "old city", queryDraft: "  CV  ", cityDraft: "  София  ", kind: "mentor", recommendedOnly: true, persona: { id: "career-leadership" }, setSearchParams: value => calls.push(plain(value)) };
   context.buildSearchParams = run(fn("buildSearchParams"), context);
   context.applyDirectoryFilters = run(fn("applyDirectoryFilters"), context);
   let prevented = false;
@@ -99,7 +99,7 @@ test("native search submission trims and commits once while URL navigation resyn
   run(sync.arguments[0], syncContext)();
   assert.deepEqual(drafts, { query: "back query", city: "back city" });
   assert.deepEqual(sync.arguments[1].elements.map(item => item.getText(file)), ["query", "city"]);
-  const load = find(node => ts.isCallExpression(node) && node.expression.getText(file) === "useEffect" && node.arguments[0]?.getText(file).includes(".listConsultants({ query, city })"), users);
+  const load = find(node => ts.isCallExpression(node) && node.expression.getText(file) === "useEffect" && node.arguments[0]?.getText(file).includes(".listConsultants({ query: directorySearchTerm(query), city })"), users);
   assert.deepEqual(load.arguments[1].elements.map(item => item.getText(file)), ["city", "query", "publicRevision"]);
 });
 
@@ -115,4 +115,33 @@ test("directory controls expose real form and pressed states without the retired
   assert.match(users, /actionTo=\{hasActiveFilters \? undefined : "\/(?:contact|#how-it-works)"\}/);
   assert.match(users, /onAction=\{hasActiveFilters/);
   assert.match(users, /role="status"[^>]*aria-live="polite"/);
+});
+
+test("topic results follow offered expertise, not incidental biographical mentions", () => {
+  const { getPersonaMatch } = helpers();
+  const match = (id, fields) => getPersonaMatch(presets.find(p => p.id === id), expert("sample", fields));
+  assert.equal(match("finance", { bio: "Проекти с разумен бюджет.", experienceSummary: "Управление на бюджет" }), null);
+  assert.equal(match("communication-growth", { experienceSummary: "Ясна комуникация за проекта." }), null);
+  assert.equal(match("creative-practical", { idealFor: ["Специалисти по дизайн"] }), null);
+  assert.ok(match("finance", { specializations: ["Финансово планиране"] }));
+  assert.ok(match("career-leadership", { consultationTopics: ["Кариерно развитие в Cloud"] }));
+  assert.ok(match("ai-technology", { tags: ["AWS"] }));
+});
+
+test("career searches match Bulgarian variations and retain unrelated queries as typed", () => {
+  const term = run(fn("directorySearchTerm"), {});
+  for (const word of ["Кариера", "КАРИЕРНО", "кариерни", "кариерна"]) assert.equal(term(word), "кариер");
+  for (const literal of ["Cloud", "CV", "кариерна промяна", "AWS", ""]) assert.equal(term(literal), literal);
+});
+
+test("week filter excludes expired and too-close slots and keeps the selected filters in the URL", () => {
+  const now = Date.parse("2026-12-15T10:00:00Z");
+  const inMinutes = n => new Date(now + n * 60000).toISOString();
+  const available = run(fn("hasUpcomingWeekSlot"), {});
+  assert.equal(available(["invalid", inMinutes(-5), inMinutes(5), inMinutes(10081)], now), false);
+  assert.equal(available([inMinutes(10080)], now), true);
+  assert.equal(available([inMinutes(12000), inMinutes(6)], now), true);
+  const build = run(fn("buildSearchParams"), { query:"AI", city:"", kind:"all", persona:null, recommendedOnly:false, withinWeek:true });
+  assert.deepEqual(plain(build({kind:"mentor"})), {q:"AI", kind:"mentor", week:"1"});
+  assert.deepEqual(plain(build({withinWeek:false})), {q:"AI"});
 });

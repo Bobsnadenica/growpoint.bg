@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import PageScene from "../layout/PageScene";
 import { MERCHANT } from "../../lib/merchant";
 
@@ -21,6 +22,12 @@ const contactChannels = [
 ] as const;
 
 export default function ContactPage() {
+  const [params] = useSearchParams();
+  const expert = params.get("topic") === "expert";
+  return <ContactForm key={expert ? "expert" : "general"} expert={expert} />;
+}
+
+function ContactForm({ expert }: { expert: boolean }) {
   const [message, setMessage] = useState("");
   const [form, setForm] = useState({
     name: "",
@@ -32,20 +39,11 @@ export default function ContactPage() {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
-    const recipient =
-      form.topic === "partnerships"
-        ? "partnership@growpoint.bg"
-        : form.topic === "legal"
-          ? "legal@growpoint.bg"
-          : "contactus@growpoint.bg";
-    const subject = `[GrowPoint] ${
-      form.topic === "partnerships"
-        ? "Партньорско запитване"
-        : form.topic === "legal"
-          ? "Правно запитване"
-          : "Обща поддръжка"
-    }`;
-    const body = `Име: ${form.name}\nИмейл: ${form.email}\nТема: ${form.topic}\n\nСъобщение:\n${form.details}`;
+    const channel = !expert && form.topic === "partnerships" ? contactChannels[1]
+      : !expert && form.topic === "legal" ? contactChannels[2] : contactChannels[0];
+    const recipient = channel.email;
+    const subject = `[GrowPoint] ${expert ? "Покана за експертен профил" : channel.title}`;
+    const body = `Име: ${form.name}\nИмейл: ${form.email}\n\n${form.details}`;
 
     setMessage(
       `Подготвихме съобщение към ${recipient}. Ако имейл клиентът ти не се отвори автоматично, копирай адреса и ни пиши директно.`
@@ -58,50 +56,60 @@ export default function ContactPage() {
 
   return (
     <PageScene tone="company" pageKey="contact">
-      <section className="hero hero--centered">
-        <div className="container">
-          <div className="page-intro">
-            <p className="eyebrow">Контакти</p>
-            <h1>Свържи се с нас.</h1>
-            <p className="hero__lede">
-              Общите въпроси, партньорствата и правните запитвания са разделени в ясни
-              канали, за да започва разговорът по-лесно.
-            </p>
-            <p className="form-note">{MERCHANT.name} · ЕИК {MERCHANT.eik}<br />{MERCHANT.address}</p>
+      {expert ? (
+        <section className="hero hero--centered hero--compact">
+          <div className="container">
+            <div className="hero__copy">
+              <h1>Стани ментор или консултант</h1>
+              <p className="hero__lede">Експертите се присъединяват с покана. Разкажи ни за опита си и на кого можеш да помогнеш.</p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : <>
+        <section className="hero hero--centered">
+          <div className="container">
+            <div className="page-intro">
+              <p className="eyebrow">Контакти</p>
+              <h1>Свържи се с нас.</h1>
+              <p className="hero__lede">
+                Общите въпроси, партньорствата и правните запитвания са разделени в ясни
+                канали, за да започва разговорът по-лесно.
+              </p>
+              <p className="form-note">{MERCHANT.name} · ЕИК {MERCHANT.eik}<br />{MERCHANT.address}</p>
+            </div>
+          </div>
+        </section>
 
-      <section className="section">
-        <div className="container contact-grid">
-          {contactChannels.map((channel) => (
-            <article className="info-card" key={`${channel.title}-${channel.email}`}>
-              <p className="eyebrow">Контактен канал</p>
-              <h3>{channel.title}</h3>
-              <p>{channel.description}</p>
-              <a className="ghost-button" href={`mailto:${channel.email}`}>
-                {channel.email}
-              </a>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="section section--alt">
+        <section className="section">
+          <div className="container contact-grid">
+            {contactChannels.map((channel) => (
+              <article className="info-card" key={`${channel.title}-${channel.email}`}>
+                <p className="eyebrow">Контактен канал</p>
+                <h2>{channel.title}</h2>
+                <p>{channel.description}</p>
+                <a className="ghost-button" href={`mailto:${channel.email}`}>
+                  {channel.email}
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+      </>}
+      <section className={expert ? "section section--tight expert-inquiry" : "section section--alt"}>
         <div className="container public-layout">
           <form className="panel form-stack" onSubmit={handleSubmit}>
-            <p className="eyebrow">Форма за контакт</p>
-            <h2>Изпрати запитване</h2>
+            <h2>{expert ? "Поискай покана" : "Изпрати запитване"}</h2>
             <p className="section-caption">
-              Формата подготвя имейл към правилния канал според избраната тема.
+              Ще отворим чернова в приложението ти за имейл. Прегледай я и я изпрати оттам.
             </p>
 
-            {message ? <div className="panel panel--success">{message}</div> : null}
+            {message ? <div className="form-note" role="status">{message}</div> : null}
 
             <div className="two-column">
               <label>
                 Име
                 <input
+                  autoComplete="name"
                   value={form.name}
                   onChange={(event) => setForm({ ...form, name: event.target.value })}
                   placeholder="Име и фамилия"
@@ -112,6 +120,7 @@ export default function ContactPage() {
                 Имейл
                 <input
                   type="email"
+                  autoComplete="email"
                   value={form.email}
                   onChange={(event) => setForm({ ...form, email: event.target.value })}
                   placeholder="name@example.com"
@@ -120,7 +129,7 @@ export default function ContactPage() {
               </label>
             </div>
 
-            <label>
+            {!expert && <label>
               Тема
               <select
                 value={form.topic}
@@ -130,15 +139,15 @@ export default function ContactPage() {
                 <option value="partnerships">Партньорства и реклама</option>
                 <option value="legal">Правни въпроси и лични данни</option>
               </select>
-            </label>
+            </label>}
 
             <label>
-              Съобщение
+              {expert ? "Опит и теми за срещи" : "Съобщение"}
               <textarea
-                rows={6}
+                rows={expert ? 4 : 6}
                 value={form.details}
                 onChange={(event) => setForm({ ...form, details: event.target.value })}
-                placeholder="Опиши запитването си възможно най-ясно."
+                placeholder={expert ? "В коя област работиш? С какво помагаш на хората?" : "Опиши запитването си."}
                 required
               />
             </label>
@@ -146,16 +155,25 @@ export default function ContactPage() {
             <button className="primary-button" type="submit">
               Подготви имейл
             </button>
+            {expert && <p className="form-note">Можеш да пишеш и директно на <a href="mailto:contactus@growpoint.bg">contactus@growpoint.bg</a>.</p>}
           </form>
 
           <aside className="panel page-side-card">
-            <p className="eyebrow">Насоки</p>
-            <h2>Коя тема да избера?</h2>
-            <ul className="page-list">
-              <li>„Обща поддръжка“ за помощ с входа, профила или резервациите.</li>
-              <li>„Партньорства и реклама“ за съвместни инициативи и представяне на работодатели.</li>
-              <li>„Правни въпроси и лични данни“ за условията, поверителността и правата ти.</li>
-            </ul>
+            {expert ? <>
+              <h2>Ако вече имаш покана</h2>
+              <p>Отвори връзката в писмото и се регистрирай с имейла, на който пристигна поканата.</p>
+              <p>От таблото добави професионалния си опит, темите, цената и часовете за срещи.</p>
+              <Link className="ghost-button" to="/auth">Вход в профила</Link>
+            </> : <>
+              <p className="eyebrow">Насоки</p>
+              <h2>Коя тема да избера?</h2>
+              <ul className="page-list">
+                <li>„Обща поддръжка“ за помощ с входа, профила или резервациите.</li>
+                <li>„Партньорства и реклама“ за съвместни инициативи и представяне на работодатели.</li>
+                <li>„Правни въпроси и лични данни“ за условията, поверителността и правата ти.</li>
+              </ul>
+              <Link className="ghost-button" to="/contact?topic=expert">Поискай покана за експерт</Link>
+            </>}
           </aside>
         </div>
       </section>

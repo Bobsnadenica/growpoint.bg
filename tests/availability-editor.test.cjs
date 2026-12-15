@@ -77,6 +77,16 @@ function mount(extra = {}) {
   };
 }
 
+test("the schedule summary ends on the last free day and excludes occupied times", () => {
+  const last = slot("2030-10-10", "09:00");
+  const fixture = mount({ availability: [last, SECOND, FIRST], occupiedSlots: [] });
+  assert.ok(fixture.text().replace(/ +/g, " ").includes(`Последен ден със свободни часове · ${dates.formatAvailabilityDayLabel(last)}`));
+  fixture.update({ occupiedSlots: [last] });
+  assert.doesNotMatch(fixture.text(), /Последен ден със свободни часове/);
+  fixture.update({ occupiedSlots: [FIRST, SECOND, last] });
+  assert.match(fixture.text(), /Все още няма свободни часове/);
+});
+
 test("availability starts compact and switching editors preserves the draft", () => {
   const fixture = mount();
   const section = id => fixture.nodes().find(node => node.props?.id === id);

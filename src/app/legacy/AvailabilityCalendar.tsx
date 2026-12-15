@@ -171,7 +171,7 @@ export default function AvailabilityCalendar(props: AvailabilityCalendarProps) {
               aria-label={`${DAY_FORMAT.format(date)}${count ? `, ${count} ${count === 1 ? "свободен час" : "свободни часа"}` : ""}`}
             >
               <span className="cal__day-number">{date.getDate()}</span>
-              {hasSlots ? <span className="cal__day-count">{count}</span> : null}
+              {hasSlots ? <span className="cal__day-count" aria-hidden="true" data-count={count} /> : null}
             </button>
           );
         })}

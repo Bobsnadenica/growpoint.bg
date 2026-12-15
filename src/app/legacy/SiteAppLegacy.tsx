@@ -54,7 +54,7 @@ import AvailabilityCalendar from "./AvailabilityCalendar";
 import HeroAnimation from "./HeroAnimation";
 import ConsultantAvailabilityEditor from "../components/ConsultantAvailabilityEditor";
 import ScheduledDeletionPanel from "../components/ScheduledDeletionPanel";
-import { HomeGuide, HomeTopics } from "../components/HomeDiscovery";
+import { HomeGuide, HomeSearch, HomeTopics } from "../components/HomeDiscovery";
 import { hasPendingAccountDeletion } from "../../lib/account-deletion";
 import SpotlightShowcase from "../components/SpotlightShowcase";
 import { ExpertBenefitsPanel } from "../components/ExpertBenefitsPanel";
@@ -300,7 +300,7 @@ function renderSocialProviderIcon(
         className="social-auth__brand social-auth__brand--linkedin"
         aria-hidden="true"
       >
-        <span className="social-auth__brand-label">in</span>
+        <span className="social-auth__brand-label" />
       </span>
     );
   }
@@ -310,7 +310,7 @@ function renderSocialProviderIcon(
       className="social-auth__brand social-auth__brand--google"
       aria-hidden="true"
     >
-      <span className="social-auth__brand-letter">G</span>
+      <span className="social-auth__brand-letter" />
     </span>
   );
 }
@@ -353,23 +353,27 @@ function getDirectoryKindLabel(kind: string) {
   return "";
 }
 
-function buildDirectoryFilterLabels({
-  query,
-  city,
-  kind,
-  recommendedOnly
-}: {
-  query: string;
-  city: string;
-  kind: string;
-  recommendedOnly: boolean;
-}) {
-  return [
-    query ? `Търсене: ${query}` : "",
-    city ? `Град: ${city}` : "",
-    getDirectoryKindLabel(kind),
-    recommendedOnly ? "С оценка 4.5+" : ""
-  ].filter(Boolean);
+type DirectoryFilters = {
+  query?: string;
+  city?: string;
+  kind?: string;
+  recommendedOnly?: boolean;
+  withinWeek?: boolean;
+  persona?: string | null;
+};
+
+// The catalogue API does a literal substring search. Match common Bulgarian inflections.
+function directorySearchTerm(query: string) {
+  return /^кариер(а|ата|ен|на|но|ни)$/iu.test(query) ? "кариер" : query;
+}
+
+function hasUpcomingWeekSlot(slots: string[], now = Date.now()) {
+  const cutoff = now + 5 * 60_000;
+  const end = now + 7 * 24 * 60 * 60_000;
+  return slots.some(slot => {
+    const start = Date.parse(slot);
+    return start > cutoff && start <= end;
+  });
 }
 
 function getConsultantProfileType(consultant: ConsultantProfile) {
@@ -567,14 +571,6 @@ function getSessionLengthLabel(consultant: ConsultantProfile) {
 
 function getConsultantLocationLabel(consultant: ConsultantProfile) {
   return consultant.city || "Онлайн / дистанционно";
-}
-
-function getConsultantSummaryTags(consultant: ConsultantProfile) {
-  return (consultant.specializations || []).length
-    ? (consultant.specializations || []).slice(0, 2)
-    : getConsultationTopics(consultant).length
-      ? getConsultationTopics(consultant).slice(0, 2)
-      : (consultant.experienceHighlights || []).slice(0, 2);
 }
 
 function truncateText(value: string, maxLength = 180) {
@@ -820,18 +816,22 @@ function getProfileSignalTokens(profile: UserProfile) {
   );
 }
 
-function getConsultantSignalTokens(consultant: ConsultantProfile) {
+function getConsultantSignalTokens(consultant: ConsultantProfile, expertiseOnly = false) {
+  // A mention in a biography (e.g. a project's budget) is not an offered service.
+  const experience = expertiseOnly ? [] : [
+    consultant.bio,
+    consultant.experienceSummary,
+    ...(consultant.experienceHighlights || []),
+    ...(consultant.educationHighlights || []),
+    ...getConsultantIdealFor(consultant)
+  ];
   return new Set(
     tokenizeText(
       [
         consultant.headline,
-        consultant.bio,
-        consultant.experienceSummary,
+        ...experience,
         ...(consultant.specializations || []),
         ...(consultant.tags || []),
-        ...(consultant.experienceHighlights || []),
-        ...(consultant.educationHighlights || []),
-        ...getConsultantIdealFor(consultant),
         ...getConsultationTopics(consultant)
       ].join(" ")
     )
@@ -965,7 +965,6 @@ function renderPersonaIcon(icon: PersonaIcon) {
 }
 
 function getPersonaMatch(persona: PersonaPreset | null, consultant: ConsultantProfile) {
-  // ponytail: keyword topics, not a taxonomy; add explicit expertise categories when needed.
   if (!persona) {
     return null;
   }
@@ -981,7 +980,7 @@ function getPersonaMatch(persona: PersonaPreset | null, consultant: ConsultantPr
     return null;
   }
 
-  const consultantTokens = getConsultantSignalTokens(consultant);
+  const consultantTokens = getConsultantSignalTokens(consultant, true);
   const overlaps = Array.from(personaTokens).filter((token) => consultantTokens.has(token));
 
   if (!overlaps.length) {
@@ -1190,8 +1189,7 @@ export function HomePage() {
   useEffect(() => {
     let mounted = true;
 
-    // Keep the current showcase mounted during background refreshes so open
-    // example disclosures and keyboard focus are not reset every minute.
+    // Keep the current showcase mounted during background refreshes.
     setHomeError("");
 
     api
@@ -1219,6 +1217,10 @@ export function HomePage() {
       mounted = false;
     };
   }, [publicRevision]);
+
+  const topics = useMemo(() => personaPresets.map(topic => ({
+    topic, count: homeConsultants.filter(expert => getPersonaMatch(topic, expert)).length
+  })).filter(item => item.count > 0), [homeConsultants]);
 
   const featured = useMemo(
     () =>
@@ -1252,18 +1254,14 @@ export function HomePage() {
       <section className="hero">
         <div className="container home-hero">
           <div className="hero__copy">
-            <p className="eyebrow">Насока за следващата ти стъпка</p>
+            <p className="eyebrow">Менторство и консултации</p>
             <h1>Растежът започва от правилния човек.</h1>
             <p className="hero__lede">
-              Намери ментор или консултант за това, което искаш да постигнеш.
-              Разгледай опита, темите и свободните часове — и избери с кого да поговориш.
+              Намери ментор или консултант за следващата си стъпка.
+              Сравни опит, цени и свободни часове без регистрация.
             </p>
 
-            <div className="hero-actions">
-              <Link className="primary-button" to="/users">Разгледай експертите <span aria-hidden="true">→</span></Link>
-              <a className="ghost-button" href="#how-it-works">Как работи?</a>
-            </div>
-            <p className="home-hero__note">Разглеждай свободно. Клиентският профил е без членска такса.</p>
+            <HomeSearch />
           </div>
 
           <aside className="home-hero__visual" aria-hidden="true">
@@ -1272,10 +1270,10 @@ export function HomePage() {
         </div>
       </section>
 
-      <HomeTopics />
+      <HomeTopics topics={topics} />
       <SpotlightShowcase profiles={homeConsultants} />
 
-      <section className="section">
+      {featured.length > 0 || !homeConsultants.length ? <section className="section">
         <div className="container">
           <div className="section-heading">
             <div>
@@ -1300,7 +1298,7 @@ export function HomePage() {
           ) : null}
           {homeError ? <div className="panel panel--error" role="alert">{homeError} <Link to="/users">Опитай от каталога →</Link></div> : null}
         </div>
-      </section>
+      </section> : null}
       <HomeGuide />
     </>
   );
@@ -1311,8 +1309,11 @@ export function UsersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") || "";
   const city = searchParams.get("city") || "";
-  const kind = searchParams.get("kind") || "all";
+  const roleFilter = searchParams.get("kind");
+  const kind = roleFilter === "mentor" || roleFilter === "consultant" ? roleFilter : "all";
   const recommendedOnly = searchParams.get("recommended") === "1";
+  const withinWeek = searchParams.get("week") === "1";
+  const filtersRef = useRef<HTMLDetailsElement>(null);
   const [queryDraft, setQueryDraft] = useState(query);
   const [cityDraft, setCityDraft] = useState(city);
   const persona = getPersonaById(searchParams.get("persona"));
@@ -1343,7 +1344,7 @@ export function UsersPage() {
     setLoading(true);
 
     api
-      .listConsultants({ query, city })
+      .listConsultants({ query: directorySearchTerm(query), city })
       .then((items) => {
         if (mounted) {
           setConsultants(items);
@@ -1404,21 +1405,24 @@ export function UsersPage() {
         return right.consultant.rating - left.consultant.rating;
       });
   }, [consultants, kind, persona, profile, recommendedOnly]);
-  const visibleConsultants = rankedConsultants;
-  const hasActiveFilters = Boolean(
-    query || city || kind !== "all" || recommendedOnly || persona
-  );
-  const activeFilterLabels = buildDirectoryFilterLabels({ query, city, kind, recommendedOnly });
+  const visibleConsultants = withinWeek
+    ? rankedConsultants.filter(({ consultant }) => hasUpcomingWeekSlot(consultant.availability))
+    : rankedConsultants;
+  const activeFilters: { label: string; clear: DirectoryFilters }[] = [];
+  if (query) activeFilters.push({ label: `Търсене: ${query}`, clear: { query: "" } });
+  if (city) activeFilters.push({ label: `Град: ${city}`, clear: { city: "" } });
+  if (persona) activeFilters.push({ label: persona.name, clear: { persona: null } });
+  if (kind !== "all") activeFilters.push({ label: getDirectoryKindLabel(kind), clear: { kind: "all" } });
+  if (recommendedOnly) activeFilters.push({ label: "С оценка 4.5+", clear: { recommendedOnly: false } });
+  if (withinWeek) activeFilters.push({ label: "До 7 дни", clear: { withinWeek: false } });
+  const hasActiveFilters = activeFilters.length > 0;
+  const resetFilters = () => applyDirectoryFilters({
+    query: "", city: "", kind: "all", recommendedOnly: false, withinWeek: false, persona: null
+  });
   const profileCtaTo = user ? "/dashboard" : "/auth?tab=register";
   const isConsultantViewer = profile?.role === "consultant";
 
-  function buildSearchParams(nextFilters: {
-    query?: string;
-    city?: string;
-    kind?: string;
-    recommendedOnly?: boolean;
-    persona?: string | null;
-  }) {
+  function buildSearchParams(nextFilters: DirectoryFilters) {
     const nextQuery = nextFilters.query ?? query;
     const nextCity = nextFilters.city ?? city;
     const nextKind = nextFilters.kind ?? kind;
@@ -1430,22 +1434,25 @@ export function UsersPage() {
     if (nextCity) params.city = nextCity;
     if (nextKind !== "all") params.kind = nextKind;
     if (nextRecommended) params.recommended = "1";
+    if (nextFilters.withinWeek ?? withinWeek) params.week = "1";
     if (nextPersona) params.persona = nextPersona;
     return params;
   }
 
+  function closeDirectoryFilters() {
+    if (filtersRef.current?.open) {
+      filtersRef.current.open = false;
+      filtersRef.current.querySelector("summary")?.focus({ preventScroll: true });
+    }
+  }
+
   function handleDirectorySearch(event: FormEvent) {
     event.preventDefault();
+    closeDirectoryFilters();
     applyDirectoryFilters({ query: queryDraft.trim(), city: cityDraft.trim() });
   }
 
-  function applyDirectoryFilters(nextFilters: {
-    query?: string;
-    city?: string;
-    kind?: string;
-    recommendedOnly?: boolean;
-    persona?: string | null;
-  }) {
+  function applyDirectoryFilters(nextFilters: DirectoryFilters) {
     setSearchParams(buildSearchParams(nextFilters));
   }
 
@@ -1463,13 +1470,6 @@ export function UsersPage() {
         <div className="container">
           <div className="hero__copy">
             <h1>Намери ментор или консултант</h1>
-            <p className="hero__lede">
-              {isConsultantViewer
-                ? "Това е потребителският изглед на GrowPoint. Подходящите професионалисти за теб се подреждат в профила и таблото ти."
-                : persona
-                  ? `Съвпадения по теми за „${persona.name}“. Разгледай опита и условията в профилите.`
-                  : "Търси по име, умение или тема. Разглеждай без регистрация."}
-            </p>
           </div>
         </div>
       </section>
@@ -1477,131 +1477,128 @@ export function UsersPage() {
       <section className="section section--tight" id="directory-results">
         <div className="container">
           <div className="directory-controls">
-            <form className="filter-bar directory-filter-bar" onSubmit={handleDirectorySearch} role="search" aria-label="Търсене на експерти">
+            <form className="filter-bar directory-filter-bar" id="expert-search" onSubmit={handleDirectorySearch} role="search" aria-label="Търсене на експерти">
               <label>
-                Име или умение
+                Име, умение или тема
                 <input
                   value={queryDraft}
                   onChange={(event) => setQueryDraft(event.target.value)}
                   type="search"
-                  placeholder="Например AI или интервю"
-                />
-              </label>
-              <label>
-                Град по избор
-                <input
-                  value={cityDraft}
-                  onChange={(event) => setCityDraft(event.target.value)}
-                  placeholder="Всеки град"
+                  enterKeyHint="search"
+                  placeholder="Например Cloud или AI"
                 />
               </label>
               <button className="primary-button" type="submit">Търси</button>
             </form>
 
-            <details className="directory-topics">
-              <summary>{persona ? `Тема: ${persona.name}` : "Избери тема"}<span aria-hidden="true" /></summary>
-              <div className="persona-grid">
-                {personaPresets.map((preset) => {
-                  const isActive = persona?.id === preset.id;
-                  return (
-                    <button
-                      className={`persona-card ${isActive ? "persona-card--active" : ""}`}
-                      key={preset.id}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={event => {
-                        selectPersona(preset);
-                        const panel = event.currentTarget.closest("details");
-                        if (panel) {
-                          panel.open = false;
-                          panel.querySelector("summary")?.focus({ preventScroll: true });
+            <details className="directory-topics" ref={filtersRef}>
+              <summary>Теми и филтри<span aria-hidden="true" /></summary>
+              <div className="directory-options">
+                <div className="directory-city">
+                  <label>
+                    Град по избор
+                    <input form="expert-search" value={cityDraft}
+                      onChange={(event) => setCityDraft(event.target.value)}
+                      placeholder="Всеки град"
+                    />
+                  </label>
+                  <button type="submit" form="expert-search" className="ghost-button">Приложи</button>
+                </div>
+                <div className="search-shortcuts directory-switches">
+                  <div className="search-shortcuts__list" role="group" aria-label="Вид експерт, оценка и свободни часове">
+                    {(
+                      [
+                        { value: "all", label: "Всички" },
+                        { value: "consultant", label: "Консултанти" },
+                        { value: "mentor", label: "Ментори" }
+                      ] as const
+                    ).map((option) => (
+                      <button
+                        className={`shortcut-chip ${kind === option.value ? "shortcut-chip--active" : ""}`}
+                        key={option.value}
+                        type="button"
+                        aria-pressed={kind === option.value}
+                        onClick={() =>
+                          applyDirectoryFilters({ kind: option.value })
                         }
-                      }}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                    <button
+                      className={`shortcut-chip ${recommendedOnly ? "shortcut-chip--active" : ""}`}
+                      type="button"
+                      aria-pressed={recommendedOnly}
+                      onClick={() =>
+                        applyDirectoryFilters({ recommendedOnly: !recommendedOnly })
+                      }
                     >
-                      <div className="persona-card__head">
-                        <span className="persona-card__code" aria-hidden="true">
-                          {renderPersonaIcon(preset.icon)}
-                        </span>
-                        {preset.type ? (
-                          <span className="persona-card__type">
-                            {preset.type === "mentor" ? "Ментор" : "Консултант"}
-                          </span>
-                        ) : null}
-                      </div>
-                      <strong>{preset.name}</strong>
-                      <p>{preset.description}</p>
-                      <div className="chip-row">
-                        {preset.tags.slice(0, 3).map((tag) => (
-                          <span className="chip chip--soft" key={tag}>
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
+                      С оценка 4.5+
                     </button>
-                  );
-                })}
+                    <button
+                      className={`shortcut-chip ${withinWeek ? "shortcut-chip--active" : ""}`}
+                      type="button"
+                      aria-pressed={withinWeek}
+                      onClick={() => applyDirectoryFilters({ withinWeek: !withinWeek })}
+                    >
+                      Свободен час до 7 дни
+                    </button>
+                  </div>
+                </div>
+                <div className="persona-grid">
+                  {personaPresets.map((preset) => {
+                    const isActive = persona?.id === preset.id;
+                    return (
+                      <button
+                        className={`persona-card ${isActive ? "persona-card--active" : ""}`}
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          selectPersona(preset);
+                          closeDirectoryFilters();
+                        }}
+                      >
+                        <div className="persona-card__head">
+                          <span className="persona-card__code" aria-hidden="true">
+                            {renderPersonaIcon(preset.icon)}
+                          </span>
+                          {preset.type ? (
+                            <span className="persona-card__type">
+                              {preset.type === "mentor" ? "Ментор" : "Консултант"}
+                            </span>
+                          ) : null}
+                        </div>
+                        <strong>{preset.name}</strong>
+                        <p>{preset.description}</p>
+                        <div className="chip-row">
+                          {preset.tags.slice(0, 3).map((tag) => (
+                            <span className="chip chip--soft" key={tag}>
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </details>
-
-            <div className="search-shortcuts directory-switches">
-              <div className="search-shortcuts__list" role="group" aria-label="Вид експерт и оценка">
-                {(
-                  [
-                    { value: "all", label: "Всички" },
-                    { value: "consultant", label: "Консултанти" },
-                    { value: "mentor", label: "Ментори" }
-                  ] as const
-                ).map((option) => (
-                  <button
-                    className={`shortcut-chip ${kind === option.value ? "shortcut-chip--active" : ""}`}
-                    key={option.value}
-                    type="button"
-                    aria-pressed={kind === option.value}
-                    onClick={() =>
-                      applyDirectoryFilters({ kind: option.value })
-                    }
-                  >
-                    {option.label}
+            {hasActiveFilters && (
+              <div className="directory-filter-chips" role="group" aria-label="Активни филтри">
+                {activeFilters.map(({ label, clear }) => (
+                  <button key={label} type="button" className="directory-filter-chip"
+                    aria-label={`Премахни ${label}`} onClick={() => applyDirectoryFilters(clear)}>
+                    {label} <span aria-hidden="true">×</span>
                   </button>
                 ))}
-                <button
-                  className={`shortcut-chip ${recommendedOnly ? "shortcut-chip--active" : ""}`}
-                  type="button"
-                  aria-pressed={recommendedOnly}
-                  onClick={() =>
-                    applyDirectoryFilters({ recommendedOnly: !recommendedOnly })
-                  }
-                >
-                  С оценка 4.5+
-                </button>
-              </div>
-            </div>
-
-            {hasActiveFilters ? (
-              <div className="directory-filter-summary">
-                <div className="directory-filter-chips" aria-label="Активни филтри">
-                  {persona && (
-                    <button className="directory-filter-chip" type="button" onClick={() => applyDirectoryFilters({ persona: null })}>
-                      Премахни темата <span aria-hidden="true">×</span>
-                    </button>
-                  )}
-                  {activeFilterLabels.map((item) => (
-                    <span className="directory-filter-chip" key={item}>
-                      {item}
-                    </span>
-                  ))}
-                </div>
-                {activeFilterLabels.length > 0 && <div className="filter-actions directory-filter-actions">
-                  <button
-                    className="ghost-button"
-                    type="button"
-                    onClick={() => applyDirectoryFilters({ query: "", city: "", kind: "all", recommendedOnly: false, persona: null })}
-                  >
+                {activeFilters.length > 1 && (
+                  <button className="text-button" type="button" onClick={resetFilters}>
                     Изчисти филтрите
                   </button>
-                </div>}
+                )}
               </div>
-            ) : null}
+            )}
           </div>
 
           {isConsultantViewer ? (
@@ -1614,10 +1611,10 @@ export function UsersPage() {
           ) : null}
 
           <div className="directory-results-heading">
-            <h2>{persona ? persona.name : "Разгледай профилите"}</h2>
+            <h2>{persona ? persona.name : "Експерти"}</h2>
             {!error ? <p role="status" aria-live="polite">{loading ? "Зареждаме профилите…" : `${visibleConsultants.length} ${visibleConsultants.length === 1 ? "профил" : "профила"}`}</p> : null}
           </div>
-          {!loading && !error && visibleConsultants.length > 0 ? <p className="directory-results-note">Позиционирането отчита пакета на експерта, сходните теми и отзивите.</p> : null}
+          {!loading && !error && visibleConsultants.length > 0 ? <details className="directory-results-note"><summary>Как са подредени?</summary><p>Първо се показват експертите с пакети Spotlight и Grow. След това се отчитат общите теми, подборът на екипа и оценките.</p></details> : null}
           {loading ? (
             <div className="consultant-grid consultant-grid--directory consultant-grid--loading">
               {[0, 1, 2, 3].map((item) => (
@@ -1634,7 +1631,7 @@ export function UsersPage() {
               message={hasActiveFilters ? "Опитай друга тема или разгледай всички експерти." : "Публичните профили ще се появят, когато са готови. Свържи се с нас, ако имаш въпрос."}
               actionLabel={hasActiveFilters ? "Виж всички експерти" : "Свържи се с нас"}
               actionTo={hasActiveFilters ? undefined : "/contact"}
-              onAction={hasActiveFilters ? () => applyDirectoryFilters({ query: "", city: "", kind: "all", recommendedOnly: false, persona: null }) : undefined}
+              onAction={hasActiveFilters ? resetFilters : undefined}
             />
           ) : null}
 
@@ -1729,6 +1726,7 @@ export function ConsultantPage() {
   const [bookingRevision, setBookingRevision] = useState(0);
   const [profileFailed, setProfileFailed] = useState(false);
   const initialLoad = useRef(true);
+  const focusBooking = useRef(false);
   const [note, setNote] = useState("");
   const [useFreePoints, setUseFreePoints] = useState(false);
   const [useMonthlyFreeSession, setUseMonthlyFreeSession] = useState(false);
@@ -1766,19 +1764,25 @@ export function ConsultantPage() {
         if (initialLoad.current) {
           initialLoad.current = false;
           if (window.location.hash === "#booking") {
-            try {
-              const saved = sessionStorage.getItem("growpoint.booking-slot");
-              sessionStorage.removeItem("growpoint.booking-slot");
-              const draft = saved && JSON.parse(saved);
-              if (draft?.slug === slug && draft.expires > Date.now() && typeof draft.slot === "string") {
-                if (getUpcomingAvailabilitySlots(value.availability, Infinity, 5).includes(draft.slot)) {
-                  setSelectedSlot(draft.slot);
-                } else {
-                  setError("Избраният час вече не е свободен. Избери друг час.");
+            let requestedSlot = typeof state?.bookingSlot === "string" ? state.bookingSlot : "";
+            if (!requestedSlot) {
+              try {
+                const saved = sessionStorage.getItem("growpoint.booking-slot");
+                const draft = saved && JSON.parse(saved);
+                if (draft?.slug === slug) {
+                  sessionStorage.removeItem("growpoint.booking-slot");
+                  if (draft.expires > Date.now() && typeof draft.slot === "string") requestedSlot = draft.slot;
                 }
+              } catch { /* Optional, same-tab handoff after login. */ }
+            }
+            if (requestedSlot) {
+              if (getUpcomingAvailabilitySlots(value.availability, Infinity, 5).includes(requestedSlot)) {
+                setSelectedSlot(requestedSlot);
+              } else {
+                setError("Избраният час вече не е свободен. Избери друг час.");
               }
-            } catch { /* Optional, same-tab handoff after login. */ }
-            requestAnimationFrame(() => document.getElementById("booking")?.scrollIntoView());
+            }
+            focusBooking.current = true;
           }
         }
       })
@@ -1792,11 +1796,18 @@ export function ConsultantPage() {
     return () => {
       mounted = false;
     };
-  }, [slug, publicRevision, bookingRevision]);
+  }, [slug, publicRevision, bookingRevision, state?.bookingSlot]);
 
   useEffect(() => {
     if (consultant) {
       applyConsultantProfileSeo(consultant);
+      // Wait until React has committed the calendar, including on slow first loads.
+      if (focusBooking.current) {
+        focusBooking.current = false;
+        const booking = document.getElementById("booking");
+        booking?.focus({ preventScroll: true });
+        booking?.scrollIntoView({ behavior: "instant" });
+      }
     }
   }, [consultant]);
 
@@ -2221,8 +2232,9 @@ export function ConsultantPage() {
               </div>
               <h2 id="booking-title">Избери свободен час</h2>
               <p className="section-caption">
-                {getSessionLengthLabel(consultant)} · {consultant.sessionModes.join(" · ")}
+                {getSessionLengthLabel(consultant)} · {consultant.sessionModes.join(" · ")} · {getConsultantPriceLabel(consultant)}
               </p>
+              <p className="form-note">Часовете са в твоята часова зона ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Срещата е уговорена след потвърждение от експерта.</p>
             </header>
 
             {visibleAvailability.length ? (
@@ -2271,13 +2283,16 @@ export function ConsultantPage() {
                   />
                 </label>}
 
+                {!user && hasMonthlyFreeSession(consultant, selectedSlot) && (
+                  <p className="form-note" role="status">За този месец експертът предлага една безплатна среща. Влез, за да я заявиш, ако все още е свободна.</p>
+                )}
                 {user && hasMonthlyFreeSession(consultant, selectedSlot) ? (
                   <label className="booking-free-points">
                     <input type="checkbox" checked={useMonthlyFreeSession} onChange={event => {
                       setUseMonthlyFreeSession(event.target.checked);
                       if (event.target.checked) setUseFreePoints(false);
                     }} />
-                    <span>Безплатната сесия на експерта за този месец · без точки. Една резервация за всички клиенти; потвърждава се при изпращане.</span>
+                    <span>Използвай безплатната сесия за месеца. Тя е една за всички клиенти общо. Наличността се проверява при изпращане.</span>
                   </label>
                 ) : null}
                 {!isConsultantViewer && (viewerProfile?.points ?? 0) >= 100 ? (
@@ -2393,8 +2408,14 @@ function scorePasswordStrength(value: string) {
 }
 
 export function AuthPage() {
-  const [expertSignupEnabled,setExpertSignupEnabled]=useState(false);
-  useEffect(()=>{let active=true;billingApi.config().then(value=>{if(active)setExpertSignupEnabled(value.enabled === true);}).catch(()=>{});return()=>{active=false;};},[]);
+  const [expertSignupEnabled, setExpertSignupEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    billingApi.config().then(value => {
+      if (active) setExpertSignupEnabled(value.enabled === true);
+    }).catch(() => { /* Keep sign-up invite-only while billing is unavailable. */ });
+    return () => { active = false; };
+  }, []);
   const {
     configured,
     socialConfigured,
@@ -2424,7 +2445,8 @@ export function AuthPage() {
     params.get("tab") === "register" || params.has("ref") || params.has("invite")
       ? "register"
       : "login";
-  const initialRole = params.get("role") === "consultant" ? "consultant" : "client";
+  const hasInvitation = Boolean(readInviteToken());
+  const initialRole = hasInvitation || params.get("role") === "consultant" ? "consultant" : "client";
   const isSocialOnboarding = params.get("social") === "1";
 
   const [screen, setScreen] = useState<AuthScreen>(initialTab);
@@ -2490,7 +2512,7 @@ export function AuthPage() {
 
   const headerLabel =
     screen === "register"
-      ? "Добре дошъл в GrowPoint"
+      ? "Създай профил"
       : screen === "confirm"
         ? "Потвърди регистрацията"
         : screen === "new-password"
@@ -2503,7 +2525,7 @@ export function AuthPage() {
 
   const headerSubtitle =
     screen === "register"
-      ? "Минута за регистрация. Профилът се довършва след вход."
+      ? "Избери как ще използваш GrowPoint."
       : screen === "confirm"
         ? "Изпратихме 6-значен код на имейла ти."
         : screen === "new-password"
@@ -2538,6 +2560,10 @@ export function AuthPage() {
 
     const isRegisterFlow = activeTab === "register";
 
+    if (isRegisterFlow && form.role === "consultant" && !readInviteToken() && !expertSignupEnabled) {
+      setError("За експертен профил е нужна покана от GrowPoint.");
+      return;
+    }
     if (isRegisterFlow && !acceptedTerms) {
       setError("Моля, приеми Условията и Политиката за поверителност.");
       return;
@@ -2897,14 +2923,14 @@ export function AuthPage() {
   }
 
   const showTabs = screen === "login" || screen === "register";
-  const showSocial = (screen === "login" || screen === "register") && !isSocialOnboarding;
+  const needsInvitation = screen === "register" && form.role === "consultant" && !hasInvitation && !expertSignupEnabled;
+  const showSocial = showTabs && !needsInvitation && !isSocialOnboarding;
 
   return (
     <section className="section auth-section">
       <div className="container auth-layout auth-layout--single">
         <div className="panel auth-card">
           <header className="auth-card__header">
-            <p className="eyebrow">GrowPoint</p>
             <h1>{headerLabel}</h1>
             <p className="auth-card__subtitle">{headerSubtitle}</p>
           </header>
@@ -2951,9 +2977,60 @@ export function AuthPage() {
             ) : null}
           </div>
 
+          {screen === "register" && (
+            <div className="auth-preferences">
+              <fieldset>
+                <legend className="visually-hidden">Вид профил</legend>
+                <div className="role-picker">
+                  {(["client", "consultant"] as const).map(role => (
+                    <button
+                      key={role} type="button" aria-pressed={form.role === role} disabled={submitting}
+                      onClick={() => {
+                        clearFeedback();
+                        setForm(current => ({ ...current, role }));
+                      }}
+                    >
+                      {role === "client" ? "Търся експерт" : "Аз съм експерт"}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              {needsInvitation ? (
+                <div className="auth-invite-note" role="status">
+                  <strong>Експертите се включват с покана</strong>
+                  <p>Ако вече имаш покана, отвори връзката в имейла и използвай същия адрес за регистрация.</p>
+                  <Link className="primary-button" to="/contact?topic=expert">Поискай покана</Link>
+                </div>
+              ) : (
+                <>
+                  <p className="form-note">{form.role === "client" ? "Профилът е безплатен. Всеки експерт определя цената на срещите си." :
+                    hasInvitation ? "Използвай имейла, на който пристигна поканата." : "След регистрация избери план и попълни експертния си профил."}</p>
+                  <label className="auth-terms">
+                    <input
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(event) => setAcceptedTerms(event.target.checked)}
+                      disabled={submitting}
+                    />
+                    <span>
+                      Съгласявам се с{" "}
+                      <Link to="/terms" target="_blank" rel="noreferrer">
+                        Условията за ползване
+                      </Link>{" "}
+                      и{" "}
+                      <Link to="/privacy" target="_blank" rel="noreferrer">
+                        Политиката за поверителност
+                      </Link>.
+                    </span>
+                  </label>
+                </>
+              )}
+            </div>
+          )}
+
           {showSocial ? (
             <div className="social-auth">
-              <span className="search-shortcuts__label">или продължи с</span>
+              <span className="search-shortcuts__label">{screen === "register" && !acceptedTerms ? "Приеми условията, за да продължиш с" : "Продължи с"}</span>
               <div className="social-auth__grid">
                 {socialProviders.map((provider) => {
                   const isAvailable =
@@ -2963,7 +3040,7 @@ export function AuthPage() {
                       key={provider.key}
                       type="button"
                       className={`social-auth__button ${isAvailable ? "" : "social-auth__button--soon"}`}
-                      disabled={!isAvailable || submitting}
+                      disabled={!isAvailable || submitting || (screen === "register" && !acceptedTerms)}
                       aria-label={
                         isAvailable
                           ? `Продължи с ${getProviderLabel(provider.key)}`
@@ -2993,7 +3070,7 @@ export function AuthPage() {
             </div>
           ) : null}
 
-          {isSocialOnboarding && user ? (
+          {isSocialOnboarding && user && !needsInvitation ? (
             <div className="panel panel--subtle">
               <strong>Профилът ти е свързан.</strong>
               <p>
@@ -3070,44 +3147,8 @@ export function AuthPage() {
             </form>
           ) : null}
 
-          {screen === "register" ? (
+          {screen === "register" && !needsInvitation ? (
             <form className="form-stack auth-register-form" onSubmit={handleRegister} noValidate>
-              <fieldset className="auth-onboarding-section">
-                <legend>Аз съм</legend>
-                <div className="auth-choice-grid">
-                  {(Object.entries(authRoleChoices) as Array<
-                    [UserRole, (typeof authRoleChoices)[UserRole]]
-                  >).map(([role, choice]) => (
-                    <button
-                      key={role}
-                      type="button"
-                      aria-pressed={form.role === role}
-                      className={`auth-choice-card${
-                        form.role === role ? " auth-choice-card--active" : ""
-                      }`}
-                      onClick={() => {
-                        clearFeedback();
-                        setForm((current) => ({
-                          ...current,
-                          role
-                        }));
-                      }}
-                    >
-                      <span>{choice.badge}</span>
-                      <strong>{choice.title}</strong>
-                      <p>{choice.text}</p>
-                    </button>
-                  ))}
-                </div>
-                {form.role === "consultant" && !readInviteToken() && !expertSignupEnabled ? (
-                  <p className="form-note auth-invite-note">
-                    Експертните профили се създават с покана от екипа на GrowPoint.
-                    За достъп пиши на{" "}
-                    <a href="mailto:contactus@growpoint.bg">contactus@growpoint.bg</a>.
-                  </p>
-                ) : null}
-              </fieldset>
-
               {isSocialOnboarding ? (
                 <div className="auth-onboarding-section">
                   {user?.avatarUrl ? (
@@ -3261,25 +3302,6 @@ export function AuthPage() {
                   </label>
                 </>
               ) : null}
-
-              <label className="auth-terms">
-                <input
-                  type="checkbox"
-                  checked={acceptedTerms}
-                  onChange={(event) => setAcceptedTerms(event.target.checked)}
-                  disabled={submitting}
-                />
-                <span>
-                  Съгласявам се с{" "}
-                  <Link to="/terms" target="_blank" rel="noreferrer">
-                    Условията за ползване
-                  </Link>{" "}
-                  и{" "}
-                  <Link to="/privacy" target="_blank" rel="noreferrer">
-                    Политиката за поверителност
-                  </Link>.
-                </span>
-              </label>
 
               <button
                 className="primary-button"
@@ -5490,19 +5512,21 @@ export function DashboardPage() {
                   </div>
                   <div className="two-column">
                     <label>
-                      Тагове
+                      Ключови думи за търсене
                       <input
                         name="tags"
                         defaultValue={(consultantProfile?.tags || []).join(", ")}
-                        placeholder="Leadership, Product, Promotions"
+                        placeholder="Например AWS, AI, лидерство"
                       />
+                      <span className="form-note">Раздели темите със запетая. Избери теми, по които предлагаш срещи.</span>
                     </label>
                     <label>
-                      Продължителност на сесия
+                      Продължителност (минути)
                       <input
                         name="sessionLengthMinutes"
                         type="number"
                         min="30"
+                        max="240"
                         step="15"
                         defaultValue={consultantProfile?.sessionLengthMinutes || 60}
                       />
@@ -7090,23 +7114,15 @@ function ConsultantCard({
 }) {
   const summary = getConsultantDirectorySummary(consultant);
   const upcomingSlots = getUpcomingAvailabilitySlots(consultant.availability, 2, 5);
-  const profileSignals = Array.from(
-    new Set([
-      ...getConsultantSummaryTags(consultant),
-      ...getConsultationTopics(consultant).slice(0, 2)
-    ])
-  ).slice(0, 2);
   const themeStyle = getConsultantThemeStyle(consultant);
   const hasTheme = hasConsultantTheme(consultant);
 
   return (
-    <Link
+    <article
       className={`consultant-card consultant-card--link ${
         hasTheme ? "consultant-card--themed" : ""
       }`}
       style={themeStyle}
-      to={`/consultants/${consultant.slug}`}
-      state={directorySearch ? { directorySearch } : undefined}
     >
       <div className="consultant-card__body">
         <div className="consultant-card__portrait">
@@ -7140,7 +7156,12 @@ function ConsultantCard({
         </div>
 
         <div className="consultant-card__identity">
-          <h3>{consultant.name}</h3>
+          <h3>
+            <Link className="consultant-card__profile" to={`/consultants/${consultant.slug}`}
+              state={directorySearch ? { directorySearch } : undefined}>
+              {consultant.name}
+            </Link>
+          </h3>
           <p>{consultant.headline}</p>
           <div className="consultant-card__review-row">
             {consultant.reviewCount ? (
@@ -7166,20 +7187,25 @@ function ConsultantCard({
             <span className="consultant-card__slots-label">Свободни часове</span>
             <div className="consultant-card__slots" aria-label="Следващи свободни часове">
               {upcomingSlots.map((slot) => (
-                <span className="consultant-slot-pill" key={slot}>
+                <Link
+                  className="consultant-slot-pill" key={slot}
+                  to={`/consultants/${consultant.slug}#booking`}
+                  state={{ directorySearch, bookingSlot: slot }}
+                  aria-label={`${formatAvailabilityShortLabel(slot)} – избери час при ${consultant.name}`}
+                >
                   {formatAvailabilityShortLabel(slot)}
-                </span>
+                </Link>
               ))}
             </div>
           </div>
-        ) : null}
+        ) : <p className="form-note">Няма обявени свободни часове.</p>}
 
         <div className="consultant-card__footer">
           <strong>{getConsultantPriceLabel(consultant)}</strong>
           <span className="consultant-card__link-label">Виж профила →</span>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
 

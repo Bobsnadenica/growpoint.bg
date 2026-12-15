@@ -34,7 +34,10 @@ function cleanLocalGrowPointCaches() {
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     const basePath = import.meta.env.BASE_URL || "/";
-    navigator.serviceWorker.register(`${basePath}sw.js`, { scope: basePath });
+    void navigator.serviceWorker.register(`${basePath}sw.js`, { scope: basePath }).catch(() => {
+      // WebKit can cancel registration on navigation. The site still works online.
+      if (document.visibilityState === "visible") console.warn("GrowPoint offline cache unavailable.");
+    });
   });
 }
 

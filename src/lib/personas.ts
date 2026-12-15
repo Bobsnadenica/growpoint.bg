@@ -37,6 +37,11 @@ export const personaPresets: PersonaPreset[] = [
       "Кариера",
       "Лидерство",
       "Интервюта",
+      "кариерно",
+      "кариерна",
+      "кариерни",
+      "кариерата",
+      "интервю",
       "career",
       "leadership",
       "interview",
@@ -83,6 +88,11 @@ export const personaPresets: PersonaPreset[] = [
       "analytics",
       "engineering",
       "software",
+      "cloud",
+      "devops",
+      "sre",
+      "aws",
+      "програмиране",
       "developer",
       "технологии"
     ]
@@ -101,8 +111,6 @@ export const personaPresets: PersonaPreset[] = [
       "communication",
       "confidence",
       "presentation",
-      "soft",
-      "skills",
       "networking",
       "увереност"
     ]
@@ -121,6 +129,9 @@ export const personaPresets: PersonaPreset[] = [
       "finance",
       "investing",
       "budget",
+      "финансов",
+      "финансово",
+      "финансова",
       "money",
       "финанси",
       "инвестиции"

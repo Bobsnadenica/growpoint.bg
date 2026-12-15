@@ -273,10 +273,11 @@ function RouteExperience() {
     navigate(location.hash.slice(1), { replace: true });
   }, [location.hash, navigate]);
 
+  const contactTopic = location.pathname === "/contact" ? location.search : "";
   useEffect(() => {
     applyRouteSeo(location.pathname);
     window.scrollTo({ top: 0, behavior: "auto" });
-  }, [location.pathname]);
+  }, [location.pathname, contactTopic]);
 
   return null;
 }
@@ -672,6 +673,7 @@ export default function AppShell() {
                 {item.label}
               </NavLink>
             ))}
+            {!user && <Link to="/contact?topic=expert">Стани експерт</Link>}
           </nav>
 
           <div className="site-header__actions">
@@ -776,7 +778,7 @@ export default function AppShell() {
               </>
             ) : (
               <Link className="ghost-button" to="/auth" aria-label="Вход и регистрация">
-                <span className="auth-label auth-label--full" aria-hidden="true">Вход / Регистрация</span>
+                <span className="auth-label auth-label--full" aria-hidden="true">Вход и регистрация</span>
                 <span className="auth-label auth-label--short" aria-hidden="true">Вход</span>
               </Link>
             )}
@@ -792,6 +794,9 @@ export default function AppShell() {
             </button>
           </div>
 
+          <Link className="mobile-account" to={!user ? "/auth" : isAdmin && !awaitingDeletion ? "/admin" : "/dashboard"}>
+            {!user ? "Вход" : isAdmin && !awaitingDeletion ? "Админ" : "Профил"}
+          </Link>
           <button
             type="button"
             className={`menu-toggle ${isMenuOpen ? "menu-toggle--open" : ""}`}
@@ -827,25 +832,14 @@ export default function AppShell() {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  className="mobile-menu__link"
+                  className={({ isActive }) => `mobile-menu__link${isActive ? " active" : ""}`}
                   onClick={() => setIsMenuOpen(false)}
                 >
                   {item.label}
                 </NavLink>
               ))}
-            </div>
-            <div className="mobile-menu__group">
-              <span className="mobile-menu__label">Изглед</span>
-              <button
-                type="button"
-                className="mobile-menu__link mobile-menu__link--button"
-                onClick={toggleTheme}
-              >
-                <span className={`theme-toggle theme-toggle--mobile theme-toggle--${theme}`} aria-hidden="true">
-                  <ThemeToggleArtwork theme={theme} />
-                </span>
-                Включи {nextThemeLabel} тема
-              </button>
+              {!user && <Link className="mobile-menu__link" to="/contact?topic=expert" onClick={() => setIsMenuOpen(false)}>Стани експерт</Link>}
+              <NavLink className="mobile-menu__link" to="/faq" onClick={() => setIsMenuOpen(false)}>Чести въпроси</NavLink>
             </div>
             <div className="mobile-menu__group">
               <span className="mobile-menu__label">Профил</span>
@@ -885,6 +879,7 @@ export default function AppShell() {
                       >
                         Съобщения{unreadMessages ? ` (${unreadMessages})` : ""}
                       </Link>
+                      <Link className="mobile-menu__link" to="/files" onClick={() => setIsMenuOpen(false)}>Моите файлове</Link>
                     </>
                   ) : null}
                   <button
@@ -908,6 +903,15 @@ export default function AppShell() {
                   Вход / Регистрация
                 </Link>
               )}
+            </div>
+            <div className="mobile-menu__group">
+              <span className="mobile-menu__label">Изглед</span>
+              <button className="mobile-menu__link mobile-menu__link--button" type="button" onClick={toggleTheme}>
+                <span className={`theme-toggle theme-toggle--mobile theme-toggle--${theme}`} aria-hidden="true">
+                  <ThemeToggleArtwork theme={theme} />
+                </span>
+                Включи {nextThemeLabel} тема
+              </button>
             </div>
           </nav>
         </>, document.body

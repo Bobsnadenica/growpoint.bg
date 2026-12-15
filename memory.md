@@ -2,6 +2,13 @@
 
 Last reviewed: 2026-12-15. This is the canonical project memory. The latest dated sections supersede conflicting historical claims.
 
+## Directory and expert onboarding — 2026-12-15
+
+- Keep the public maintenance flag at 0. Search is available from the homepage. Only populated topics appear there. The directory retains all six, with removable URL filters including `week=1` for availability in the next seven days. Match declared areas of expertise and normalize single-word Bulgarian career queries. Do not rank people as finance or design experts based on unrelated biographical content.
+- Card times open the selected hour in the profile calendar after fresh availability checks. Scroll and focus after the calendar renders. A withdrawn slot requires a new selection. Keep the existing 15-minute same-tab sign-in handoff and explicit booking submission.
+- Mentor registration remains invitation-based with billing disabled. The expert route at `/contact?topic=expert` prepares an email draft and keeps it separate from general support. Social registration requires consent first. Schedule summaries show the last free day and weekly presets show the period covered.
+- Candidate checks passed 321 regression tests, 27 isolated billing tests, Chromium and WebKit discovery and consent checks, simulated booking failures and signed-in layout fixtures. Automated accessibility scans covered 9 pages in light mobile and dark desktop layouts. No new backend service, paid checkout, email transmission or live booking mutation was required. Real provider callbacks, customer notifications and conversion impact remain unverified in this review.
+
 ## Sharing and booking review — 2026-12-15
 
 - After the review, the owner requested public testing. Set `public/maintenance.txt` to 0 and keep the coming-soon page and pre-registration form intact. To restore them, set the flag to 1 and run `npm run deploy:maintenance`.
