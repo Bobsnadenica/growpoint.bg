@@ -144,7 +144,7 @@ test("required-agreement dashboard renders onboarding without protected reads, i
   const calls = [];
   const context = { isAdmin: false, adminProfileView: false, mounted: true, token: "fixture-token", navigate: path => calls.push(path), Promise,
     hasPendingAccountDeletion: profile => Boolean(profile.deletionScheduledAt || profile.deletionEffectiveAt),
-    api: { listBookings: async () => { calls.push("bookings"); return []; }, getMyConsultantProfile: async () => null, listConsultants: async () => [], listMyNotifications: async () => ({items:[],unreadCount:0}) } };
+    api: { listBookings: async () => { calls.push("bookings"); return []; }, getMyConsultantProfile: async () => { calls.push("expert"); return null; }, listConsultants: async () => [], listMyNotifications: async () => ({items:[],unreadCount:0}) } };
   const code = ts.transpileModule(`this.run = ${loader.getText(file)};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(code, context);
   const profile = { userId: "new-social", termsAcceptanceRequired: true };
@@ -160,12 +160,15 @@ test("required-agreement dashboard renders onboarding without protected reads, i
   calls.length = 0;
   context.adminProfileView = true;
   await context.run({ userId: "established-admin" });
-  assert.deepEqual(calls, ["bookings"]);
+  assert.deepEqual(calls, ["bookings", "expert"]);
   context.adminProfileView = false;
   context.isAdmin = false;
   calls.length = 0;
-  await context.run({userId:"established-client"});
+  await context.run({userId:"established-client", role:"client"});
   assert.deepEqual(calls, ["bookings"]);
+  calls.length = 0;
+  await context.run({userId:"established-expert", role:"consultant"});
+  assert.deepEqual(calls, ["bookings", "expert"]);
 });
 
 function apiFixture({ social = false, pending = null, existing = false, status = 404 } = {}) {

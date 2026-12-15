@@ -181,7 +181,25 @@
   }
 
   .home-topic-link {
-    padding: 18px;
+    padding: 14px 16px;
+    align-items: center;
+  }
+
+  .home-topic-link__code {
+    display: none;
+  }
+
+  .home-topic-link__arrow {
+    grid-area: 1 / 2;
+  }
+
+  .home-topic-link__copy {
+    grid-area: 1 / 1;
+    gap: 4px;
+  }
+
+  .home-topic-link__copy > span {
+    line-height: 1.4;
   }
 
   .home-guide__steps {

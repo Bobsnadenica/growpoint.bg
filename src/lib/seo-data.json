@@ -3,9 +3,9 @@
   "siteName": "GrowPoint",
   "language": "bg-BG",
   "locale": "bg_BG",
-  "defaultImage": "https://www.growpoint.bg/assets/advertisement/3.jpg",
+  "defaultImage": "https://www.growpoint.bg/assets/social/growpoint-mentors.jpg",
   "defaultTitle": "GrowPoint | Кариерни консултации и менторство в България",
-  "defaultDescription": "Намери кариерен консултант или ментор за CV, интервю, кариерна промяна, leadership и професионално позициониране.",
+  "defaultDescription": "Открий ментор или кариерен консултант. Сравни опит, теми и свободни часове и избери с кого да обсъдиш следващата си стъпка.",
   "organization": {
     "name": "GrowPoint",
     "email": "contactus@growpoint.bg"
@@ -14,11 +14,11 @@
     {
       "path": "/",
       "title": "GrowPoint | Кариерни консултации и менторство в България",
-      "description": "Намери кариерен консултант или ментор за CV, интервю, кариерна промяна, leadership и професионално позициониране.",
+      "description": "Открий ментор или кариерен консултант. Сравни опит, теми и свободни часове и избери с кого да обсъдиш следващата си стъпка.",
       "schemaType": "WebPage",
       "changefreq": "weekly",
       "priority": "1.0",
-      "lastmod": "2026-06-04",
+      "lastmod": "2026-12-15",
       "index": true,
       "sitemap": true,
       "renderStatic": true
@@ -30,7 +30,7 @@
       "schemaType": "CollectionPage",
       "changefreq": "daily",
       "priority": "0.9",
-      "lastmod": "2026-06-04",
+      "lastmod": "2026-12-15",
       "index": true,
       "sitemap": true,
       "renderStatic": true
@@ -48,11 +48,11 @@
       "path": "/consultants",
       "canonicalPath": "/users",
       "title": "Кариерни консултанти и ментори | GrowPoint",
-      "description": "Каталог с кариерни консултанти и ментори за CV, интервю, leadership, product, tech, finance и кариерна промяна.",
+      "description": "Разгледай активни кариерни консултанти и ментори по тема, формат, наличност и професионален фокус.",
       "schemaType": "CollectionPage",
       "changefreq": "daily",
       "priority": "0.8",
-      "lastmod": "2026-06-04",
+      "lastmod": "2026-12-15",
       "index": true,
       "sitemap": false,
       "renderStatic": true
@@ -88,7 +88,7 @@
       "schemaType": "ContactPage",
       "changefreq": "monthly",
       "priority": "0.5",
-      "lastmod": "2026-06-04",
+      "lastmod": "2026-12-15",
       "index": true,
       "sitemap": true,
       "renderStatic": true
@@ -100,7 +100,7 @@
       "schemaType": "WebPage",
       "changefreq": "yearly",
       "priority": "0.3",
-      "lastmod": "2026-09-06",
+      "lastmod": "2026-12-15",
       "index": true,
       "sitemap": true,
       "renderStatic": true
@@ -121,7 +121,7 @@
       "schemaType": "WebPage",
       "changefreq": "yearly",
       "priority": "0.3",
-      "lastmod": "2026-06-04",
+      "lastmod": "2026-12-15",
       "index": true,
       "sitemap": true,
       "renderStatic": true
@@ -201,7 +201,7 @@
     {
       "path": "/examples/career-leadership",
       "title": "Каталог с експерти | GrowPoint",
-      "description": "Този стар демонстрационен адрес води към актуалния каталог.",
+      "description": "Разгледай ментори и консултанти в GrowPoint по тема и свободни часове.",
       "canonicalPath": "/users",
       "schemaType": "WebPage",
       "index": false,
@@ -211,7 +211,7 @@
     {
       "path": "/examples/business-entrepreneurship",
       "title": "Каталог с експерти | GrowPoint",
-      "description": "Този стар демонстрационен адрес води към актуалния каталог.",
+      "description": "Разгледай ментори и консултанти в GrowPoint по тема и свободни часове.",
       "canonicalPath": "/users",
       "schemaType": "WebPage",
       "index": false,
@@ -221,7 +221,7 @@
     {
       "path": "/examples/ai-technology",
       "title": "Каталог с експерти | GrowPoint",
-      "description": "Този стар демонстрационен адрес води към актуалния каталог.",
+      "description": "Разгледай ментори и консултанти в GrowPoint по тема и свободни часове.",
       "canonicalPath": "/users",
       "schemaType": "WebPage",
       "index": false,
@@ -231,7 +231,7 @@
     {
       "path": "/examples/communication-growth",
       "title": "Каталог с експерти | GrowPoint",
-      "description": "Този стар демонстрационен адрес води към актуалния каталог.",
+      "description": "Разгледай ментори и консултанти в GrowPoint по тема и свободни часове.",
       "canonicalPath": "/users",
       "schemaType": "WebPage",
       "index": false,
@@ -241,7 +241,7 @@
     {
       "path": "/examples/finance",
       "title": "Каталог с експерти | GrowPoint",
-      "description": "Този стар демонстрационен адрес води към актуалния каталог.",
+      "description": "Разгледай ментори и консултанти в GrowPoint по тема и свободни часове.",
       "canonicalPath": "/users",
       "schemaType": "WebPage",
       "index": false,
@@ -251,7 +251,7 @@
     {
       "path": "/examples/creative-practical",
       "title": "Каталог с експерти | GrowPoint",
-      "description": "Този стар демонстрационен адрес води към актуалния каталог.",
+      "description": "Разгледай ментори и консултанти в GrowPoint по тема и свободни часове.",
       "canonicalPath": "/users",
       "schemaType": "WebPage",
       "index": false,

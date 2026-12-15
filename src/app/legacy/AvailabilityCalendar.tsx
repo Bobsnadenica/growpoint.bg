@@ -60,19 +60,18 @@ export default function AvailabilityCalendar(props: AvailabilityCalendarProps) {
   }, [availability, mode]);
 
   const todayKey = getAvailabilityDayKey(new Date().toISOString());
+  const initialSlot = () => (props.mode === "book" && props.selectedSlot)
+    || getUpcomingAvailabilitySlots(availability, 1, mode === "book" ? 5 : 0)[0];
 
   const [viewDate, setViewDate] = useState(() => {
-    // In book mode start on the month of the first available day.
-    const first = getUpcomingAvailabilitySlots(availability, 1, mode === "book" ? 5 : 0)[0];
+    const first = initialSlot();
     const base = first ? new Date(first) : new Date();
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
 
   const [selectedDayKey, setSelectedDayKey] = useState<string>(() => {
     if (mode === "book") {
-      return getAvailabilityDayKey(
-        getUpcomingAvailabilitySlots(availability, 1, 5)[0] || ""
-      );
+      return getAvailabilityDayKey(initialSlot() || "");
     }
     return "";
   });

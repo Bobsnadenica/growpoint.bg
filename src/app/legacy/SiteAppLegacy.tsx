@@ -18,6 +18,7 @@ import {
   useSearchParams
 } from "react-router-dom";
 import { api } from "../../lib/api";
+import ProfileShare from "../components/ProfileShare";
 import ExpertBillingPanel from "../components/ExpertBillingPanel";
 import { billingApi } from "../../lib/billing";
 import { usePublicRefresh } from "../../lib/use-public-refresh";
@@ -211,7 +212,7 @@ const authRoleChoices: Record<
 > = {
   client: {
     title: "Търся правилния човек",
-    text: "Пълното създаване на личния ти профил ще помогне за намирането.",
+    text: "Опиши целта си, за да откриеш подходящ ментор или консултант.",
     meta: "Без членска такса",
     badge: "Потребител"
   },
@@ -526,15 +527,6 @@ function scrollToDashboardSection(id: string) {
   if (!el) return;
   el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
-
-// Рекламното каре в таблото показва ротация от наличните рекламни активи
-// (owner-provided creatives in assets/advertisement/).
-const DASHBOARD_AD_ASSETS = [
-  "/assets/advertisement/1.mp4",
-  "/assets/advertisement/2.mp4",
-  "/assets/advertisement/3.jpg",
-  "/assets/advertisement/4.jpg"
-];
 
 function tokenizeText(value: string) {
   return value
@@ -1416,12 +1408,7 @@ export function UsersPage() {
   const hasActiveFilters = Boolean(
     query || city || kind !== "all" || recommendedOnly || persona
   );
-  const activeFilterLabels = persona
-    ? [
-        `Област: ${persona.name}`,
-        ...buildDirectoryFilterLabels({ query, city, kind, recommendedOnly })
-      ]
-    : buildDirectoryFilterLabels({ query, city, kind, recommendedOnly });
+  const activeFilterLabels = buildDirectoryFilterLabels({ query, city, kind, recommendedOnly });
   const profileCtaTo = user ? "/dashboard" : "/auth?tab=register";
   const isConsultantViewer = profile?.role === "consultant";
 
@@ -1467,7 +1454,7 @@ export function UsersPage() {
       applyDirectoryFilters({ persona: null });
       return;
     }
-    applyDirectoryFilters({ persona: next.id, kind: next.type || "all" });
+    applyDirectoryFilters({ persona: next.id, kind: next.type || kind });
   }
 
   return (
@@ -1475,85 +1462,89 @@ export function UsersPage() {
       <section className="hero hero--centered hero--compact">
         <div className="container">
           <div className="hero__copy">
-            <p className="eyebrow">За хората, които търсят</p>
-            <h1>Кой ще ти помогне с твоята следваща стъпка?</h1>
+            <h1>Намери ментор или консултант</h1>
             <p className="hero__lede">
               {isConsultantViewer
                 ? "Това е потребителският изглед на GrowPoint. Подходящите професионалисти за теб се подреждат в профила и таблото ти."
                 : persona
                   ? `Съвпадения по теми за „${persona.name}“. Разгледай опита и условията в профилите.`
-                  : "Започни с тема или потърси конкретно умение. Разглеждането не изисква регистрация."}
+                  : "Търси по име, умение или тема. Разглеждай без регистрация."}
             </p>
           </div>
         </div>
       </section>
 
-      <section className="section section--tight">
-        <div className="container">
-          <div className="persona-grid">
-            {personaPresets.map((preset) => {
-              const isActive = persona?.id === preset.id;
-              return (
-                <button
-                  className={`persona-card ${isActive ? "persona-card--active" : ""}`}
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => selectPersona(preset)}
-                >
-                  <div className="persona-card__head">
-                    <span className="persona-card__code" aria-hidden="true">
-                      {renderPersonaIcon(preset.icon)}
-                    </span>
-                    {preset.type ? (
-                      <span className="persona-card__type">
-                        {preset.type === "mentor" ? "Ментор" : "Консултант"}
-                      </span>
-                    ) : null}
-                  </div>
-                  <strong>{preset.name}</strong>
-                  <p>{preset.description}</p>
-                  <div className="chip-row">
-                    {preset.tags.slice(0, 3).map((tag) => (
-                      <span className="chip chip--soft" key={tag}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="section" id="directory-results">
+      <section className="section section--tight" id="directory-results">
         <div className="container">
           <div className="directory-controls">
             <form className="filter-bar directory-filter-bar" onSubmit={handleDirectorySearch} role="search" aria-label="Търсене на експерти">
               <label>
-                Какво търсиш?
+                Име или умение
                 <input
                   value={queryDraft}
                   onChange={(event) => setQueryDraft(event.target.value)}
                   type="search"
-                  placeholder="AI, интервю, бизнес, лидерство…"
+                  placeholder="Например AI или интервю"
                 />
               </label>
               <label>
-                Град
+                Град по избор
                 <input
                   value={cityDraft}
                   onChange={(event) => setCityDraft(event.target.value)}
-                  placeholder="Град (по желание)"
+                  placeholder="Всеки град"
                 />
               </label>
               <button className="primary-button" type="submit">Търси</button>
             </form>
 
+            <details className="directory-topics">
+              <summary>{persona ? `Тема: ${persona.name}` : "Избери тема"}<span aria-hidden="true" /></summary>
+              <div className="persona-grid">
+                {personaPresets.map((preset) => {
+                  const isActive = persona?.id === preset.id;
+                  return (
+                    <button
+                      className={`persona-card ${isActive ? "persona-card--active" : ""}`}
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={event => {
+                        selectPersona(preset);
+                        const panel = event.currentTarget.closest("details");
+                        if (panel) {
+                          panel.open = false;
+                          panel.querySelector("summary")?.focus({ preventScroll: true });
+                        }
+                      }}
+                    >
+                      <div className="persona-card__head">
+                        <span className="persona-card__code" aria-hidden="true">
+                          {renderPersonaIcon(preset.icon)}
+                        </span>
+                        {preset.type ? (
+                          <span className="persona-card__type">
+                            {preset.type === "mentor" ? "Ментор" : "Консултант"}
+                          </span>
+                        ) : null}
+                      </div>
+                      <strong>{preset.name}</strong>
+                      <p>{preset.description}</p>
+                      <div className="chip-row">
+                        {preset.tags.slice(0, 3).map((tag) => (
+                          <span className="chip chip--soft" key={tag}>
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </details>
+
             <div className="search-shortcuts directory-switches">
-              <span className="search-shortcuts__label">Търся</span>
-              <div className="search-shortcuts__list">
+              <div className="search-shortcuts__list" role="group" aria-label="Вид експерт и оценка">
                 {(
                   [
                     { value: "all", label: "Всички" },
@@ -1567,7 +1558,7 @@ export function UsersPage() {
                     type="button"
                     aria-pressed={kind === option.value}
                     onClick={() =>
-                      applyDirectoryFilters({ kind: option.value, persona: null })
+                      applyDirectoryFilters({ kind: option.value })
                     }
                   >
                     {option.label}
@@ -1586,25 +1577,29 @@ export function UsersPage() {
               </div>
             </div>
 
-            {activeFilterLabels.length ? (
+            {hasActiveFilters ? (
               <div className="directory-filter-summary">
                 <div className="directory-filter-chips" aria-label="Активни филтри">
+                  {persona && (
+                    <button className="directory-filter-chip" type="button" onClick={() => applyDirectoryFilters({ persona: null })}>
+                      Премахни темата <span aria-hidden="true">×</span>
+                    </button>
+                  )}
                   {activeFilterLabels.map((item) => (
                     <span className="directory-filter-chip" key={item}>
                       {item}
                     </span>
                   ))}
                 </div>
-                <div className="filter-actions directory-filter-actions">
+                {activeFilterLabels.length > 0 && <div className="filter-actions directory-filter-actions">
                   <button
                     className="ghost-button"
                     type="button"
                     onClick={() => applyDirectoryFilters({ query: "", city: "", kind: "all", recommendedOnly: false, persona: null })}
-                    disabled={!hasActiveFilters}
                   >
                     Изчисти филтрите
                   </button>
-                </div>
+                </div>}
               </div>
             ) : null}
           </div>
@@ -1650,6 +1645,7 @@ export function UsersPage() {
                   key={consultant.consultantId}
                   consultant={consultant}
                   match={match}
+                  directorySearch={searchParams.toString()}
                 />
               ))}
             </div>
@@ -1690,11 +1686,14 @@ export function NotFoundPage() {
 
 export function ConsultantPage() {
   const { slug = "" } = useParams();
-  const { user, token } = useAuth();
+  const { user, token, isAdmin } = useAuth();
+  const { state } = useLocation();
+  const directorySearch = typeof state?.directorySearch === "string" ? state.directorySearch : "";
+  const editorUrl = isAdmin ? "/dashboard?profile=1#consultant-profile" : "/dashboard#consultant-profile";
   const navigate = useNavigate();
   const { profile: viewerProfile, loading: viewerProfileLoading } = useViewerProfile();
   // The public payload strips ownerUserId (privacy), so owning is detected by
-  // comparing against the viewer's OWN consultant profile (consultants only).
+  // comparing against the viewer's own expert profile, including admin mentors.
   const [ownConsultant, setOwnConsultant] = useState<{
     consultantId: string;
     slug: string;
@@ -1702,7 +1701,7 @@ export function ConsultantPage() {
 
   useEffect(() => {
     let mounted = true;
-    if (!token || viewerProfile?.role !== "consultant") {
+    if (!token || (!isAdmin && viewerProfile?.role !== "consultant")) {
       setOwnConsultant(null);
       return;
     }
@@ -1723,16 +1722,17 @@ export function ConsultantPage() {
     return () => {
       mounted = false;
     };
-  }, [token, viewerProfile?.role]);
+  }, [token, viewerProfile?.role, isAdmin]);
   const [consultant, setConsultant] = useState<ConsultantProfile | null>(null);
   const publicRevision = usePublicRefresh();
   const [selectedSlot, setSelectedSlot] = useState("");
+  const [bookingRevision, setBookingRevision] = useState(0);
+  const [profileFailed, setProfileFailed] = useState(false);
+  const initialLoad = useRef(true);
   const [note, setNote] = useState("");
   const [useFreePoints, setUseFreePoints] = useState(false);
   const [useMonthlyFreeSession, setUseMonthlyFreeSession] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [shareMessage, setShareMessage] = useState("");
   const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<{
     slot: string;
@@ -1742,8 +1742,17 @@ export function ConsultantPage() {
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!consultant || !hasMonthlyFreeSession(consultant, selectedSlot)) setUseMonthlyFreeSession(false);
-  }, [consultant, selectedSlot]);
+    if (!consultant || !selectedSlot || bookingSubmitting) return;
+    if (!getUpcomingAvailabilitySlots(consultant.availability, Infinity, 5).includes(selectedSlot)) {
+      setSelectedSlot("");
+      setUseMonthlyFreeSession(false);
+      setError("Избраният час вече не е свободен. Избери друг час.");
+    } else if (useMonthlyFreeSession && !hasMonthlyFreeSession(consultant, selectedSlot)) {
+      setSelectedSlot("");
+      setUseMonthlyFreeSession(false);
+      setError("Безплатната сесия за този месец вече е заета. Избери отново час и провери цената.");
+    }
+  }, [consultant, selectedSlot, useMonthlyFreeSession, bookingSubmitting]);
 
   useEffect(() => {
     let mounted = true;
@@ -1753,29 +1762,37 @@ export function ConsultantPage() {
       .then((value) => {
         if (!mounted) return;
         setConsultant(value);
-        setError("");
-        setSelectedSlot((current) => value.availability.includes(current) ? current : getUpcomingAvailabilitySlots(value.availability, 1, 5)[0] || "");
+        setProfileFailed(false);
+        if (initialLoad.current) {
+          initialLoad.current = false;
+          if (window.location.hash === "#booking") {
+            try {
+              const saved = sessionStorage.getItem("growpoint.booking-slot");
+              sessionStorage.removeItem("growpoint.booking-slot");
+              const draft = saved && JSON.parse(saved);
+              if (draft?.slug === slug && draft.expires > Date.now() && typeof draft.slot === "string") {
+                if (getUpcomingAvailabilitySlots(value.availability, Infinity, 5).includes(draft.slot)) {
+                  setSelectedSlot(draft.slot);
+                } else {
+                  setError("Избраният час вече не е свободен. Избери друг час.");
+                }
+              }
+            } catch { /* Optional, same-tab handoff after login. */ }
+            requestAnimationFrame(() => document.getElementById("booking")?.scrollIntoView());
+          }
+        }
       })
-      .catch((value) => {
+      .catch(() => {
         if (!mounted) return;
         setConsultant(null);
         applyUnavailableProfileSeo(`/consultants/${slug}`);
-        setError(value instanceof Error ? value.message : "Неуспешно зареждане.");
+        setProfileFailed(true);
       });
 
     return () => {
       mounted = false;
     };
-  }, [slug, publicRevision]);
-
-  useEffect(() => {
-    if (!shareMessage) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => setShareMessage(""), 4000);
-    return () => window.clearTimeout(timeout);
-  }, [shareMessage]);
+  }, [slug, publicRevision, bookingRevision]);
 
   useEffect(() => {
     if (consultant) {
@@ -1783,7 +1800,7 @@ export function ConsultantPage() {
     }
   }, [consultant]);
 
-  if (error) {
+  if (profileFailed) {
     // Owner looking at their own not-yet-public page: explain instead of 404.
     const isOwnPendingProfile = Boolean(ownConsultant && slug === ownConsultant.slug);
     return (
@@ -1794,12 +1811,12 @@ export function ConsultantPage() {
               <p className="eyebrow">Публичен профил</p>
               <h1>Профилът ти още не е публичен.</h1>
               <p className="section-caption">
-                Страницата се показва, когато имаш активно членство, достатъчно
+                Страницата се показва, когато имаш активно членство и достатъчно
                 попълнен профил. Добави бъдещи свободни часове, за да могат хората
                 да резервират. Не се изисква одобрение.
               </p>
               <div className="profile-actions">
-                <Link className="primary-button" to="/dashboard#consultant-profile">
+                <Link className="primary-button" to={editorUrl}>
                   Допълни профила си
                 </Link>
                 <Link className="ghost-button" to="/dashboard">
@@ -1833,12 +1850,12 @@ export function ConsultantPage() {
     );
   }
 
-  const isConsultantViewer = viewerProfile?.role === "consultant";
   const isOwnProfile = Boolean(
     user &&
       ((consultant.ownerUserId && consultant.ownerUserId === user.id) ||
         (ownConsultant && consultant.consultantId === ownConsultant.consultantId))
   );
+  const isConsultantViewer = viewerProfile?.role === "consultant" || isOwnProfile;
   const bookingCtaTo = user ? "/dashboard" : "/auth?tab=register";
   const visibleAvailability = getUpcomingAvailabilitySlots(consultant.availability, Number.POSITIVE_INFINITY, 5);
   const themeStyle = getConsultantThemeStyle(consultant);
@@ -1849,41 +1866,9 @@ export function ConsultantPage() {
     "Профилът все още няма описание на работата.",
     190
   );
-  const shareUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}${import.meta.env.BASE_URL}consultants/${consultant.slug}/`
-      : "";
-
-  const shareProfile = async () => {
-    setShareMessage("");
-
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({
-          title: `${consultant.name} | GrowPoint`,
-          text: consultant.headline,
-          url: shareUrl
-        });
-        setShareMessage("Профилът беше споделен успешно.");
-        return;
-      }
-
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        setShareMessage("Линкът към профила беше копиран.");
-        return;
-      }
-
-      setShareMessage("Профилният линк е готов за споделяне.");
-    } catch {
-      setShareMessage("Споделянето беше прекъснато.");
-    }
-  };
-
   const submitBooking = async (event: FormEvent) => {
     event.preventDefault();
     if (bookingSubmitting) return;
-    setMessage("");
     setError("");
 
     if (isConsultantViewer) {
@@ -1893,15 +1878,23 @@ export function ConsultantPage() {
       return;
     }
 
-    if (!selectedSlot || !visibleAvailability.includes(selectedSlot)) {
+    if (!selectedSlot || !getUpcomingAvailabilitySlots(consultant.availability, Infinity, 5).includes(selectedSlot)) {
       setError("Избери свободен час, преди да изпратиш заявката.");
+      setSelectedSlot("");
+      setBookingRevision(value => value + 1);
       return;
     }
 
     const bookingToken = user && token ? token : "";
 
     if (!bookingToken) {
-      navigate(`/auth?redirect=${encodeURIComponent(`/consultants/${consultant.slug}`)}`);
+      // Only a time preference crosses login. Never store notes or submit automatically.
+      try {
+        sessionStorage.setItem("growpoint.booking-slot", JSON.stringify({
+          slug, slot: selectedSlot, expires: Date.now() + 15 * 60_000
+        }));
+      } catch { /* Sign-in still works if browser storage is disabled. */ }
+      navigate(`/auth?redirect=${encodeURIComponent(`/consultants/${consultant.slug}#booking`)}`);
       return;
     }
 
@@ -1931,9 +1924,17 @@ export function ConsultantPage() {
       setSelectedSlot("");
       setUseFreePoints(false);
       setUseMonthlyFreeSession(false);
-      setMessage("");
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Неуспешно създаване на заявка.");
+      const reason = value instanceof Error ? value.message : "";
+      if (/selected (slot|booking time)|час се припокрива|часът или месечната|слотът вече/i.test(reason)) {
+        setSelectedSlot("");
+        setUseFreePoints(false);
+        setUseMonthlyFreeSession(false);
+        setError(reason.startsWith("The selected") ? "Часът вече не е свободен. Избери друг час." : reason);
+        setBookingRevision(value => value + 1);
+      } else {
+        setError(/[А-Яа-я]/.test(reason) ? reason : "Не успяхме да потвърдим заявката. Провери „Моите сесии“, преди да опиташ отново.");
+      }
     } finally {
       setBookingSubmitting(false);
     }
@@ -1942,8 +1943,7 @@ export function ConsultantPage() {
   const resetBookingFlow = () => {
     setConfirmedBooking(null);
     setError("");
-    setMessage("");
-    setSelectedSlot(getUpcomingAvailabilitySlots(consultant.availability, 1, 5)[0] || "");
+    setSelectedSlot("");
   };
 
   return (
@@ -1964,7 +1964,7 @@ export function ConsultantPage() {
                 subtitle={consultant.headline}
               />
             ) : null}
-            <div className="profile-stage__content">
+            <div className="profile-stage__content profile-stage__content--expert">
               <AvatarMedia
                 className="profile-stage__avatar"
                 src={consultant.avatarUrl}
@@ -1980,6 +1980,9 @@ export function ConsultantPage() {
                 </div>
 
                 <p className="profile-stage__summary">{profileSummary}</p>
+                <p className="profile-stage__session">
+                  {[getSessionLengthLabel(consultant), consultant.sessionModes.join(" / "), getConsultantPriceLabel(consultant)].filter(Boolean).join(" · ")}
+                </p>
 
                 {isOwnProfile ? (
                   <p className="profile-owner-note">
@@ -1989,18 +1992,24 @@ export function ConsultantPage() {
                 ) : null}
                 <div className="profile-actions">
                   {isOwnProfile ? (
-                    <Link className="primary-button" to="/dashboard#consultant-profile">
+                    <Link className="primary-button" to={editorUrl}>
                       Редактирай профила
                     </Link>
+                  ) : visibleAvailability.length > 0 && !isConsultantViewer && !confirmedBooking ? (
+                    <a className="primary-button profile-booking-link" href="#booking">
+                      Виж свободните часове <span aria-hidden="true">↓</span>
+                    </a>
                   ) : null}
-                  <Link className="ghost-button" to="/users">
-                    Назад към профилите
+                  <Link className="ghost-button" to={{ pathname: "/users", search: directorySearch }}>
+                    {directorySearch ? "Към резултатите" : "Всички експерти"}
                   </Link>
-                  <button className="ghost-button" type="button" onClick={shareProfile}>
-                    Сподели профила
-                  </button>
+                  <ProfileShare
+                    key={consultant.slug}
+                    path={`/consultants/${consultant.slug}/`}
+                    name={consultant.name}
+                    headline={consultant.headline}
+                  />
                 </div>
-                {shareMessage ? <div className="panel panel--success">{shareMessage}</div> : null}
               </div>
             </div>
           </article>
@@ -2015,9 +2024,9 @@ export function ConsultantPage() {
           <div className="panel-stack">
             <article className="panel consultant-detail-panel consultant-detail-panel--wide">
               <div className="section-edit-head">
-                <h2>За консултанта</h2>
+                <h2>{getConsultantProfileType(consultant) === "mentor" ? "За ментора" : "За консултанта"}</h2>
                 {isOwnProfile ? (
-                  <Link className="text-button" to="/dashboard#consultant-profile">
+                  <Link className="text-button" to={editorUrl}>
                     Редактирай
                   </Link>
                 ) : null}
@@ -2039,7 +2048,7 @@ export function ConsultantPage() {
               <div className="section-edit-head">
                 <h2>Експертиза и фокус</h2>
                 {isOwnProfile ? (
-                  <Link className="text-button" to="/dashboard#consultant-profile">
+                  <Link className="text-button" to={editorUrl}>
                     Редактирай
                   </Link>
                 ) : null}
@@ -2114,7 +2123,7 @@ export function ConsultantPage() {
                 <div className="section-edit-head">
                   <h2>Как протича консултацията</h2>
                   {isOwnProfile ? (
-                    <Link className="text-button" to="/dashboard#consultant-profile">
+                    <Link className="text-button" to={editorUrl}>
                       Редактирай
                     </Link>
                   ) : null}
@@ -2182,10 +2191,8 @@ export function ConsultantPage() {
                 </div>
               </dl>
               <p className="booking-success__hint">
-                Часът е резервиран и чака потвърждение от консултанта. Щом{" "}
-                {consultant.name} приеме или откаже, ще получиш отделно
-                известие в платформата. Следи статуса от таблото си. Имейлите ще
-                бъдат достъпни след активиране на услугата.
+                Часът е запазен до потвърждение от {consultant.name}. Ще получиш
+                известие в GrowPoint при отговор. Следи статуса в таблото си.
               </p>
               <div className="booking-success__actions">
                 <Link className="primary-button" to="/dashboard">
@@ -2202,17 +2209,17 @@ export function ConsultantPage() {
               </div>
             </div>
           ) : (
-          <form className="panel booking-panel" onSubmit={submitBooking}>
+          <form id="booking" tabIndex={-1} aria-labelledby="booking-title" className="panel booking-panel" onSubmit={submitBooking}>
             <header className="booking-panel__head">
               <div className="section-edit-head">
                 <p className="eyebrow">Резервация</p>
                 {isOwnProfile ? (
-                  <Link className="text-button" to="/dashboard#consultant-profile">
+                  <Link className="text-button" to={editorUrl}>
                     Редактирай часовете
                   </Link>
                 ) : null}
               </div>
-              <h2>Избери свободен час</h2>
+              <h2 id="booking-title">Избери свободен час</h2>
               <p className="section-caption">
                 {getSessionLengthLabel(consultant)} · {consultant.sessionModes.join(" · ")}
               </p>
@@ -2224,15 +2231,18 @@ export function ConsultantPage() {
                   mode="book"
                   availability={visibleAvailability}
                   selectedSlot={selectedSlot}
-                  onSelectSlot={setSelectedSlot}
+                  onSelectSlot={slot => {
+                    setSelectedSlot(slot);
+                    setError("");
+                    if (!hasMonthlyFreeSession(consultant, slot)) setUseMonthlyFreeSession(false);
+                  }}
                 />
               </div>
             ) : (
               <div className="panel panel--subtle">
-                <strong>Свободните часове се подготвят.</strong>
+                <strong>Няма свободни часове</strong>
                 <p>
-                  Профилът вече е активен, но консултантът още не е добавил конкретни
-                  часове за резервация.
+                  Провери отново по-късно или разгледай другите експерти.
                 </p>
               </div>
             )}
@@ -2251,7 +2261,7 @@ export function ConsultantPage() {
               </div>
             ) : visibleAvailability.length ? (
               <>
-                <label>
+                {user && <label>
                   Кратка бележка <span className="form-note">(по избор)</span>
                   <textarea
                     value={note}
@@ -2259,9 +2269,9 @@ export function ConsultantPage() {
                     rows={3}
                     placeholder="Какво искаш да обсъдиш в сесията?"
                   />
-                </label>
+                </label>}
 
-                {hasMonthlyFreeSession(consultant, selectedSlot) ? (
+                {user && hasMonthlyFreeSession(consultant, selectedSlot) ? (
                   <label className="booking-free-points">
                     <input type="checkbox" checked={useMonthlyFreeSession} onChange={event => {
                       setUseMonthlyFreeSession(event.target.checked);
@@ -2313,8 +2323,7 @@ export function ConsultantPage() {
               </>
             ) : null}
 
-            {message ? <div className="panel panel--success">{message}</div> : null}
-            {error ? <div className="panel panel--error">{error}</div> : null}
+            {error ? <div className="panel panel--error" role="alert">{error}</div> : null}
 
             {!isConsultantViewer ? (
               <button
@@ -3019,7 +3028,7 @@ export function AuthPage() {
                     className="text-button auth-password-field__toggle"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-pressed={showPassword}
-                    tabIndex={-1}
+                    aria-label={showPassword ? "Скрий паролата" : "Покажи паролата"}
                   >
                     {showPassword ? "Скрий" : "Покажи"}
                   </button>
@@ -3209,7 +3218,7 @@ export function AuthPage() {
                         className="text-button auth-password-field__toggle"
                         onClick={() => setShowPassword((value) => !value)}
                         aria-pressed={showPassword}
-                        tabIndex={-1}
+                        aria-label={showPassword ? "Скрий паролата" : "Покажи паролата"}
                       >
                         {showPassword ? "Скрий" : "Покажи"}
                       </button>
@@ -3378,7 +3387,7 @@ export function AuthPage() {
                     className="text-button auth-password-field__toggle"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-pressed={showPassword}
-                    tabIndex={-1}
+                    aria-label={showPassword ? "Скрий паролата" : "Покажи паролата"}
                   >
                     {showPassword ? "Скрий" : "Покажи"}
                   </button>
@@ -3502,7 +3511,7 @@ export function AuthPage() {
                     className="text-button auth-password-field__toggle"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-pressed={showPassword}
-                    tabIndex={-1}
+                    aria-label={showPassword ? "Скрий паролата" : "Покажи паролата"}
                   >
                     {showPassword ? "Скрий" : "Покажи"}
                   </button>
@@ -3573,10 +3582,6 @@ export function DashboardPage() {
     setBookings(current => current.map(booking => booking.bookingId === openMessageBookingId
       ? { ...booking, status: status || booking.status, messages: mergeMessages(booking.messages || [], items) } : booking));
   }, setError, bookings.some(booking => booking.bookingId === openMessageBookingId && booking.status === "confirmed"));
-  const dashboardAdAsset = useMemo(
-    () => DASHBOARD_AD_ASSETS[Math.floor(Math.random() * DASHBOARD_AD_ASSETS.length)],
-    []
-  );
   const [onboardingPending, setOnboardingPending] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
   const [accountActionLoading, setAccountActionLoading] = useState<
@@ -3629,14 +3634,13 @@ export function DashboardPage() {
         return null;
       }
       return Promise.all([
-      Promise.resolve(nextProfile),
-      api.listBookings(token),
-      api
-        .getMyConsultantProfile(token)
-        .then((value) => value)
-        .catch(() => null),
-      api.listConsultants().catch(() => []),
-      api.listMyNotifications(token).catch(() => ({ items: [], unreadCount: 0 }))
+        Promise.resolve(nextProfile),
+        api.listBookings(token),
+        nextProfile.role === "consultant" || isAdmin
+          ? api.getMyConsultantProfile(token).catch(() => null)
+          : null,
+        api.listConsultants().catch(() => []),
+        api.listMyNotifications(token).catch(() => ({ items: [], unreadCount: 0 }))
       ]);
     })
       .then(
@@ -4409,8 +4413,8 @@ export function DashboardPage() {
               <span>
                 {profile.headline ||
                   ((profile.role === "consultant" || isAdmin)
-                    ? "Добави headline за публичния си профил"
-                    : "Добави headline за по-силно присъствие")}
+                    ? "Добави заглавие за публичния си профил"
+                    : "Добави кратко професионално заглавие")}
               </span>
             </div>
           </div>
@@ -4495,7 +4499,7 @@ export function DashboardPage() {
           >
             <div className="dashboard-overview__head">
               <div>
-                <h2>{firstName ? `Добре дошъл, ${firstName}.` : "Добре дошъл."}</h2>
+                <h2>{firstName ? `Здравей, ${firstName}!` : "Здравей!"}</h2>
                 <p className="section-caption">
                   {profileCompletion >= 80
                     ? "Профилът е добре структуриран."
@@ -4522,30 +4526,16 @@ export function DashboardPage() {
                 >
                   Моите сесии{bookings.length ? ` (${bookings.length})` : ""}
                 </button>
-                <button
-                  className="ghost-button"
-                  type="button"
-                  onClick={() => {
-                    const publicPath =
-                      (profile.role === "consultant" || isAdmin) && consultantProfile
-                        ? `/consultants/${consultantProfile.slug}`
-                        : `/u/${profile.userId}`;
-                    const url =
-                      typeof window !== "undefined"
-                        ? `${window.location.origin}${publicPath}`
-                        : publicPath;
-                    if (typeof navigator !== "undefined" && navigator.share) {
-                      void navigator.share({ title: profile.name, url }).catch(() => {});
-                    } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-                      void navigator.clipboard
-                        .writeText(url)
-                        .then(() => setMessage("Линкът към профила ти беше копиран."))
-                        .catch(() => {});
-                    }
-                  }}
-                >
-                  Сподели профила
-                </button>
+                {profile.role !== "consultant" && !isAdmin ? (
+                  <ProfileShare path={`/u/${profile.userId}/`} name={profile.name} headline={profile.headline} />
+                ) : consultantProfile?.isPublic && consultantProfile.visibilityMode !== "hidden" &&
+                    consultantProfile.membershipActive !== false && consultantProfile.slug ? (
+                  <ProfileShare
+                    path={`/consultants/${consultantProfile.slug}/`}
+                    name={consultantProfile.name}
+                    headline={consultantProfile.headline}
+                  />
+                ) : null}
                 <Link
                   className="primary-button"
                   to={
@@ -4594,7 +4584,7 @@ export function DashboardPage() {
                 <ProfileCompletionMeter value={profileCompletion} />
                 <p>
                   {profileCompletion >= 80
-                    ? "Готово за публикуване."
+                    ? "Основните данни са попълнени."
                     : "Подреди няколко детайла."}
                 </p>
               </article>
@@ -5571,23 +5561,6 @@ export function DashboardPage() {
             />
           ) : null}
 
-          <Link className="dashboard-ad" to="/contact" aria-label="Рекламно пространство">
-            <span className="dashboard-ad__tag">Реклама</span>
-            {dashboardAdAsset.endsWith(".mp4") ? (
-              <video
-                src={resolvePublicUrl(dashboardAdAsset)}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                aria-hidden="true"
-              />
-            ) : (
-              <img src={resolvePublicUrl(dashboardAdAsset)} alt="" loading="lazy" />
-            )}
-          </Link>
-
           {(profile.role === "consultant" || isAdmin) ? (
             <section
               className="panel upgrade-preview-card upgrade-preview-card--consultant"
@@ -6102,8 +6075,8 @@ export function DashboardPage() {
                 <strong>Изтрий профила</strong>
                 <p className="form-note">
                   Профилът ти, файловете ти и публичният консултантски профил (ако има) ще бъдат
-                  премахнати. Резервациите се запазват анонимизирани, за да остане историята на
-                  консултантите.
+                  премахнати. В историята на резервациите остават датите, статусите и вътрешните
+                  идентификатори на участниците. Името ти и съобщенията се премахват.
                 </p>
               </div>
               <button
@@ -6526,8 +6499,8 @@ function DeleteProfileModal({
           <p className="eyebrow">Изтриване на профил</p>
           <h2>Насрочване на автоматично изтриване</h2>
           <p className="section-caption">
-            Публичният профил се скрива веднага. Файловете и данните се изтриват
-            автоматично след 7 дни.
+            Публичният профил се скрива веднага. Акаунтът и качените файлове се
+            изтриват автоматично след 7 дни.
           </p>
           <p className="section-caption">
             След насрочване ще излезеш от акаунта. За да отмениш изтриването
@@ -6549,7 +6522,7 @@ function DeleteProfileModal({
               checked={acknowledgedSchedule}
               onChange={(event) => setAcknowledgedSchedule(event.target.checked)}
             />
-            Разбирам, че резервациите се запазват само като анонимизирана история.
+            Разбирам, че историята на резервациите запазва вътрешните идентификатори на участниците.
           </label>
         </div>
         <label>
@@ -7108,13 +7081,15 @@ function RescheduleModal({
 
 function ConsultantCard({
   consultant,
-  match
+  match,
+  directorySearch
 }: {
   consultant: ConsultantProfile;
+  directorySearch?: string;
   match?: MatchInsight | null;
 }) {
   const summary = getConsultantDirectorySummary(consultant);
-  const upcomingSlots = getUpcomingAvailabilitySlots(consultant.availability, 2);
+  const upcomingSlots = getUpcomingAvailabilitySlots(consultant.availability, 2, 5);
   const profileSignals = Array.from(
     new Set([
       ...getConsultantSummaryTags(consultant),
@@ -7131,6 +7106,7 @@ function ConsultantCard({
       }`}
       style={themeStyle}
       to={`/consultants/${consultant.slug}`}
+      state={directorySearch ? { directorySearch } : undefined}
     >
       <div className="consultant-card__body">
         <div className="consultant-card__portrait">
@@ -7807,13 +7783,22 @@ function DashboardRouteState({
 function ConsultantStatusBanner({ consultant }: { consultant: ConsultantProfile }) {
   const status = consultant.profileStatus || "pending";
 
+  if (consultant.visibilityMode === "hidden" || (consultant.isPublic === false && status === "approved")) {
+    return (
+      <div className="panel panel--subtle status-banner">
+        <strong>Профилът е скрит.</strong>
+        <p>Профилът ти не се показва в каталога и не приема нови резервации.</p>
+      </div>
+    );
+  }
+
   if (status === "approved" || status === "active") {
     return (
       <div className="panel panel--subtle status-banner status-banner--success">
         <div>
           <strong>Профилът е активен.</strong>
           <p>Показването в каталога изисква активно членство и попълнен профил.</p>
-          {!getUpcomingAvailabilitySlots(consultant.availability, 1).length ? <p>Добави бъдещи свободни часове, за да могат хората да резервират.</p> : null}
+          {!getUpcomingAvailabilitySlots(consultant.availability, 1).length ? <p>Добави свободни часове, за да могат хората да резервират.</p> : null}
         </div>
       </div>
     );

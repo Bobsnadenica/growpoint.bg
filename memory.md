@@ -1,6 +1,14 @@
 # GrowPoint working memory
 
-Last reviewed: 2026-11-11. This is the canonical project memory. The historical review is preserved below for context, **not as current instructions**; the latest dated sections supersede conflicting historical claims.
+Last reviewed: 2026-12-15. This is the canonical project memory. The latest dated sections supersede conflicting historical claims.
+
+## Sharing and booking review — 2026-12-15
+
+- Keep public coming-soon mode at 1. Review the underlying site through an admin session or a browser-local flag override. No new public bypass was added.
+- Open Graph, Twitter and structured data use `public/assets/social/growpoint-mentors.jpg` from `design/share-card.html`. Keep the original campaign media intact and out of social metadata and dashboards. Smoke checks now verify the card in raw HTML and fetch the JPEG. Public profile sharing uses a canonical URL, respects cancelled shares and offers manual copy when clipboard access fails.
+- Directory search comes before topics. Returning from a profile restores applied filters. On a 390px viewport, search moved from 1,468px to 260px down the page. A profile header shortcut opens the booking calendar. The client dashboard skips the expert-only lookup.
+- Anonymous slot selection survives sign-in for up to 15 minutes in the current tab. Require an explicit selection if the slot or free-session eligibility changes. Keep booking errors inline and retain the draft note. User-facing deletion copy now explains that booking history retains internal participant identifiers. Storage and consent rules are unchanged.
+- Passed 316 regression tests and 27 local billing tests. Chromium and WebKit covered sharing, discovery and simulated booking errors. Real dashboard reads and the client sign-in handoff used QA accounts. No booking submission, email, payment, account edit or change to the launch switch was needed. Physical devices, social network caches and live payment acceptance remain separate checks.
 
 ## Responsive layouts — 2026-11-11
 

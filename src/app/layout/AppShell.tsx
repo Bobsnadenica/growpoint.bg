@@ -36,12 +36,12 @@ const AdminConsultantPreviewPage = lazy(() => import("../pages/AdminConsultantPr
 
 const primaryNavigation = [
   { to: "/", label: "Начало" },
-  { to: "/users", label: "За хората, които търсят" }
+  { to: "/users", label: "Намери експерт" }
 ] as const;
 
 const footerLinks = [
   { to: "/about", label: "За нас" },
-  { to: "/faq", label: "FAQ" },
+  { to: "/faq", label: "Чести въпроси" },
   { to: "/contact", label: "Контакти" },
   { to: "/terms", label: "Условия за ползване" },
   { to: "/privacy", label: "Политика за поверителност" }

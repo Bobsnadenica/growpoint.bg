@@ -19,12 +19,22 @@ const state = {
   runId: Math.random().toString(36).slice(2, 14)
 };
 
-export const homepageAdMedia = [
-  { path: "/assets/advertisement/1.mp4", mime: "video/mp4" },
-  { path: "/assets/advertisement/2.mp4", mime: "video/mp4" },
-  { path: "/assets/advertisement/3.jpg", mime: "image/jpeg" },
-  { path: "/assets/advertisement/4.jpg", mime: "image/jpeg" }
-];
+const { defaultImage } = JSON.parse(await readFile(path.join(projectDir, "src/lib/seo-data.json"), "utf8"));
+
+export function verifySocialPreview(html) {
+  for (const key of ["og:image", "twitter:image"]) {
+    const tags = html.match(new RegExp(`<meta\\s+[^>]*(?:name|property)=["']${key}["'][^>]*>`, "gi")) || [];
+    if (tags.length !== 1 || !tags[0].includes(`content="${defaultImage}"`)) {
+      throw new Error(`Missing, stale or duplicate ${key} preview.`);
+    }
+  }
+  const graph = JSON.parse(html.match(/<script[^>]+id="structured-data"[^>]*>(.*?)<\/script>/s)?.[1] || "{}");
+  if (graph["@graph"]?.find(item => item["@type"] === "ImageObject")?.url !== defaultImage) {
+    throw new Error("Missing or stale structured preview.");
+  }
+  return "GrowPoint preview verified in HTML and structured data";
+}
+
 const javascriptMimes = ["text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript"];
 
 export function referencedEntrypointAssets(html, siteUrl) {
@@ -240,12 +250,17 @@ async function publicChecks(config) {
   }
 
   await check("Homepage referenced JS/CSS asset MIME", () => verifyEntrypointAssets(config.siteUrl));
-  for (const media of homepageAdMedia) {
-    await check(`Homepage media ${media.path}`, async () => {
-      await verifyAssetHeaders(`${config.siteUrl}${media.path}`, [media.mime], { requireLength: true });
-      return `${media.mime}; positive Content-Length; HEAD only`;
+  for (const route of ["/", "/users/", firstConsultantSlug ? `/consultants/${encodeURIComponent(firstConsultantSlug)}/` : "/about/"]) {
+    await check(`Social preview ${route}`, async () => {
+      const response = await fetch(config.siteUrl + route, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error(`Expected shareable HTML, got ${response.status}.`);
+      return verifySocialPreview(await response.text());
     });
   }
+  await check("Social preview image", async () => {
+    await verifyAssetHeaders(config.siteUrl + new URL(defaultImage).pathname, ["image/jpeg"], { requireLength: true });
+    return "JPEG with positive Content-Length";
+  });
 
   if (cloudfront) {
     await check("CloudFront SPA fallback for new profile paths", async () => {

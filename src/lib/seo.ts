@@ -26,10 +26,6 @@ type ConsultantSeoProfile = {
   headline?: string;
   bio?: string;
   experienceSummary?: string;
-  avatarUrl?: string;
-  heroUrl?: string;
-  profileType?: string;
-  specializations?: string[];
 };
 
 const routes = seoData.routes as SeoRoute[];
@@ -60,25 +56,20 @@ function isPrivatePath(pathname: string) {
 
 export function resolveSeo(pathname: string): SeoResolvedRoute {
   const normalized = normalizePathname(pathname);
-  const exactRoute = routeForPath(normalized);
-  const fallbackRoute: SeoRoute =
-    normalized.startsWith("/consultants/")
-      ? {
-          path: normalized,
-          title: "Кариерен консултант или ментор | GrowPoint",
-          description:
-            "Публичен профил на кариерен консултант или ментор в GrowPoint.",
-          schemaType: "ProfilePage",
-          index: true
-        }
-      : {
-          path: normalized,
-          title: seoData.defaultTitle,
-          description: seoData.defaultDescription,
-          schemaType: "WebPage",
-          index: !isPrivatePath(normalized)
-        };
-  const route = exactRoute || fallbackRoute;
+  const expert = /^\/consultants\/[^/]+$/.test(normalized);
+  const member = /^\/u\/[^/]+$/.test(normalized);
+  const route: SeoRoute = routeForPath(normalized) || (expert || member ? {
+    path: normalized,
+    title: expert ? "Кариерен консултант или ментор | GrowPoint" : "Профил в GrowPoint",
+    description: expert ? "Публичен профил на кариерен консултант или ментор в GrowPoint." : "Публичен профил в GrowPoint.",
+    schemaType: "ProfilePage",
+    index: expert
+  } : {
+    path: normalized,
+    title: isPrivatePath(normalized) ? "Моят акаунт | GrowPoint" : "Страницата не е намерена | GrowPoint",
+    description: seoData.defaultDescription,
+    index: false
+  });
   const canonicalPath = route.canonicalPath || route.path || "/";
 
   return {
@@ -182,8 +173,10 @@ function upsertStructuredData(route: SeoResolvedRoute) {
 
 export function applyRouteSeo(pathname: string) {
   const route = resolveSeo(pathname);
-  const robots = route.index ? "index,follow,max-image-preview:large" : "noindex,nofollow";
+  applySeo(route);
+}
 
+function applySeo(route: SeoResolvedRoute, robots = route.index ? "index,follow,max-image-preview:large" : "noindex,nofollow") {
   document.title = route.title;
   upsertMeta("name", "description", route.description);
   upsertMeta("name", "robots", robots);
@@ -217,7 +210,6 @@ export function applyMemberProfileSeo(member: {
   headline?: string;
   bio?: string;
   occupation?: string;
-  avatarUrl?: string;
 }) {
   const canonicalPath = `/u/${member.userId}`;
   const headline = member.headline?.trim() || member.occupation?.trim();
@@ -228,24 +220,9 @@ export function applyMemberProfileSeo(member: {
   const description = summary
     ? summary.slice(0, 170)
     : "Публичен профил на потребител в GrowPoint.";
-  const image = member.avatarUrl || seoData.defaultImage;
-  const canonicalUrl = absoluteUrl(canonicalPath);
-
-  document.title = title;
-  upsertMeta("name", "description", description);
-  // Link-only sharing: keep member cards out of the search index by default.
-  upsertMeta("name", "robots", "noindex,follow");
-  upsertMeta("property", "og:type", "profile");
-  upsertMeta("property", "og:url", canonicalUrl);
-  upsertMeta("property", "og:title", title);
-  upsertMeta("property", "og:description", description);
-  upsertMeta("property", "og:image", image);
-  upsertMeta("name", "twitter:card", "summary_large_image");
-  upsertMeta("name", "twitter:url", canonicalUrl);
-  upsertMeta("name", "twitter:title", title);
-  upsertMeta("name", "twitter:description", description);
-  upsertMeta("name", "twitter:image", image);
-  upsertLink("canonical", canonicalUrl);
+  // A share preview must remain valid when a profile photo is removed or
+  // a temporary media URL expires. Use the same card as the static HTML.
+  applySeo({ ...resolveSeo(canonicalPath), title, description }, "noindex,follow");
 }
 
 export function applyConsultantProfileSeo(consultant: ConsultantSeoProfile) {
@@ -259,33 +236,5 @@ export function applyConsultantProfileSeo(consultant: ConsultantSeoProfile) {
   const description = summary
     ? summary.slice(0, 170)
     : "Публичен профил на кариерен консултант или ментор в GrowPoint.";
-  const image = consultant.heroUrl || consultant.avatarUrl || seoData.defaultImage;
-  const route: SeoResolvedRoute = {
-    path: canonicalPath,
-    canonicalPath,
-    canonicalUrl: absoluteUrl(canonicalPath),
-    title,
-    description,
-    schemaType: "ProfilePage",
-    index: true,
-    image
-  };
-
-  document.title = route.title;
-  upsertMeta("name", "description", route.description);
-  upsertMeta("name", "robots", "index,follow,max-image-preview:large");
-  upsertMeta("property", "og:type", "profile");
-  upsertMeta("property", "og:url", route.canonicalUrl);
-  upsertMeta("property", "og:title", route.title);
-  upsertMeta("property", "og:description", route.description);
-  upsertMeta("property", "og:image", route.image);
-  upsertMeta("name", "twitter:card", "summary_large_image");
-  upsertMeta("name", "twitter:url", route.canonicalUrl);
-  upsertMeta("name", "twitter:title", route.title);
-  upsertMeta("name", "twitter:description", route.description);
-  upsertMeta("name", "twitter:image", route.image);
-  upsertLink("canonical", route.canonicalUrl);
-  upsertLink("alternate", route.canonicalUrl, { hreflang: seoData.language });
-  upsertLink("alternate", route.canonicalUrl, { hreflang: "x-default" });
-  upsertStructuredData(route);
+  applySeo({ ...resolveSeo(canonicalPath), title, description, schemaType: "ProfilePage" });
 }

@@ -32,18 +32,37 @@ test("a missing JS/CSS/media asset returning SPA HTML 200 fails the smoke gate",
   await assert.rejects(verifyAssetHeaders(`${site}/assets/advertisement/1.mp4`, ["video/mp4"], { requireLength: true, fetchImpl: async () => response("text/html", "100") }), /SPA fallback is not an asset/);
 });
 
-test("homepage ad media stays aligned with UI, uses HEAD only and requires positive Content-Length", async () => {
-  const { homepageAdMedia, verifyAssetHeaders } = await script;
-  const source = readFileSync(path.resolve(__dirname, "../src/app/legacy/SiteAppLegacy.tsx"), "utf8");
-  assert.equal(homepageAdMedia.length, 4);
-  for (const media of homepageAdMedia) {
-    assert.ok(source.includes(`"${media.path}"`));
-    assert.equal(await verifyAssetHeaders(`${site}${media.path}`, [media.mime], { requireLength: true, fetchImpl: async (url, options) => {
-      assert.equal(options.method, "HEAD");
-      return response(media.mime, "12345"); // No body/text accessor: never downloaded.
-    } }), media.mime);
+test("the public preview uses the GrowPoint card with no duplicate or stale social tags", async () => {
+  const { verifySocialPreview } = await script;
+  const source = readFileSync(path.resolve(__dirname, "../src/index.html"), "utf8");
+  const { defaultImage, siteUrl } = require("../src/lib/seo-data.json");
+  assert.equal(new URL(defaultImage).origin, siteUrl);
+  assert.match(new URL(defaultImage).pathname, /^\/assets\/social\/growpoint-[a-z-]+\.jpg$/);
+  const jpeg = readFileSync(path.join(__dirname, "../public", new URL(defaultImage).pathname));
+  assert.equal(jpeg.readUInt16BE(0), 0xffd8);
+  const sof = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+  assert.ok(sof > 0);
+  assert.equal(jpeg.readUInt16BE(sof + 5), 630);
+  assert.equal(jpeg.readUInt16BE(sof + 7), 1200);
+  assert.match(source, /property="og:image:width" content="1200"/);
+  assert.match(source, /property="og:image:height" content="630"/);
+  for (const key of ["og:image:alt", "twitter:image:alt"]) {
+    assert.ok(source.includes(`"${key}" content="GrowPoint`));
   }
-  for (const size of [undefined, "0", "-1", "oops"]) await assert.rejects(verifyAssetHeaders(`${site}/assets/advertisement/1.mp4`, ["video/mp4"], { requireLength: true, fetchImpl: async () => response("video/mp4", size) }), /Content-Length/);
+  verifySocialPreview(source);
+  assert.throws(() => verifySocialPreview(source.replace(defaultImage, "old.jpg")), /og:image/);
+  assert.throws(() => verifySocialPreview(source.replace("twitter:image", "old:image")), /twitter:image/);
+  assert.throws(() => verifySocialPreview(source + '<meta property="og:image" content="old.jpg">'), /duplicate/);
+  assert.throws(() => verifySocialPreview(source.replace("ImageObject", "Unknown")), /structured/);
+});
+
+test("dashboard does not select old campaign assets and the preview requires positive Content-Length", async () => {
+  const { verifyAssetHeaders } = await script;
+  const source = readFileSync(path.resolve(__dirname, "../src/app/legacy/SiteAppLegacy.tsx"), "utf8");
+  assert.doesNotMatch(source, /\/assets\/advertisement\//);
+  for (const size of [undefined, "0", "-1", "oops"]) {
+    await assert.rejects(verifyAssetHeaders(`${site}/card.jpg`, ["image/jpeg"], { requireLength: true, fetchImpl: async () => response("image/jpeg", size) }), /Content-Length/);
+  }
 });
 
 test("entrypoint missing one required asset kind or HTTP errors do not pass", async () => {

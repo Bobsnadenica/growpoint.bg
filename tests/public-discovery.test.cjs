@@ -80,7 +80,7 @@ test("committed URL filters preserve other selections and explicit reset removes
   context.setSearchParams = value => calls.push(plain(value));
   context.applyDirectoryFilters = run(fn("applyDirectoryFilters"), context);
   run(fn("selectPersona"), context)(presets.find(preset => preset.id === "finance"));
-  assert.deepEqual(calls, [{ q: "AI", city: "София", recommended: "1", persona: "finance" }]);
+  assert.deepEqual(calls, [{ q: "AI", city: "София", kind: "mentor", recommended: "1", persona: "finance" }]);
 });
 
 test("native search submission trims and commits once while URL navigation resynchronizes drafts", () => {

@@ -14,8 +14,8 @@ const contactChannels = [
     email: "partnership@growpoint.bg"
   },
   {
-    title: "Правни и данни",
-    description: "За правни запитвания, privacy заявки и административни въпроси, свързани с данни.",
+    title: "Правни въпроси и лични данни",
+    description: "За правни запитвания и заявки за достъп, корекция или изтриване на лични данни.",
     email: "legal@growpoint.bg"
   }
 ] as const;
@@ -128,7 +128,7 @@ export default function ContactPage() {
               >
                 <option value="support">Обща поддръжка</option>
                 <option value="partnerships">Партньорства и реклама</option>
-                <option value="legal">Правни и данни</option>
+                <option value="legal">Правни въпроси и лични данни</option>
               </select>
             </label>
 
@@ -150,11 +150,11 @@ export default function ContactPage() {
 
           <aside className="panel page-side-card">
             <p className="eyebrow">Насоки</p>
-            <h2>Кога коя тема е правилният избор</h2>
+            <h2>Коя тема да избера?</h2>
             <ul className="page-list">
-              <li>Използвай „Обща поддръжка" за акаунт, достъп, вход и потребителски въпроси.</li>
-              <li>Използвай „Партньорства и реклама" за рекламната зона и employer branding формати.</li>
-              <li>Използвай „Правни и данни" за privacy заявки, условия и административни въпроси.</li>
+              <li>„Обща поддръжка“ за помощ с входа, профила или резервациите.</li>
+              <li>„Партньорства и реклама“ за съвместни инициативи и представяне на работодатели.</li>
+              <li>„Правни въпроси и лични данни“ за условията, поверителността и правата ти.</li>
             </ul>
           </aside>
         </div>

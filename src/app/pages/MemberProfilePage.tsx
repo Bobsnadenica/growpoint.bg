@@ -5,6 +5,7 @@ import { useAuth } from "../../lib/auth";
 import { applyMemberProfileSeo, applyUnavailableProfileSeo } from "../../lib/seo";
 import { usePublicRefresh } from "../../lib/use-public-refresh";
 import type { PublicUserProfile } from "../../lib/types";
+import ProfileShare from "../components/ProfileShare";
 import PageScene from "../layout/PageScene";
 
 function initials(name: string) {
@@ -31,7 +32,6 @@ export default function MemberProfilePage() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     seedValid ? "ready" : "loading"
   );
-  const [shareMessage, setShareMessage] = useState("");
   const publicRevision = usePublicRefresh();
 
   useEffect(() => {
@@ -59,37 +59,7 @@ export default function MemberProfilePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, publicRevision]);
 
-  useEffect(() => {
-    if (!shareMessage) return;
-    const timeout = window.setTimeout(() => setShareMessage(""), 4000);
-    return () => window.clearTimeout(timeout);
-  }, [shareMessage]);
-
   const isOwnProfile = Boolean(user && member && user.id === member.userId);
-  const shareUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/u/${id}` : `/u/${id}`;
-
-  async function shareProfile() {
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({
-          title: member?.name || "Профил в GrowPoint",
-          text: member?.headline || member?.occupation || "Виж профила ми в GrowPoint.",
-          url: shareUrl
-        });
-        return;
-      }
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        setShareMessage("Линкът към профила беше копиран.");
-        return;
-      }
-      setShareMessage("Профилният линк е готов за споделяне.");
-    } catch {
-      setShareMessage("Споделянето беше прекъснато.");
-    }
-  }
-
   if (status === "loading") {
     return (
       <PageScene tone="consultant" pageKey="member">
@@ -172,18 +142,18 @@ export default function MemberProfilePage() {
                       Редактирай профила
                     </Link>
                   ) : null}
-                  <button className="ghost-button" type="button" onClick={shareProfile}>
-                    Сподели профила
-                  </button>
+                  <ProfileShare
+                    key={id}
+                    path={`/u/${id}/`}
+                    name={member.name}
+                    headline={member.headline || member.occupation}
+                  />
                   {member.role === "consultant" ? (
                     <Link className="ghost-button" to="/users">
                       Разгледай консултантите
                     </Link>
                   ) : null}
                 </div>
-                {shareMessage ? (
-                  <div className="panel panel--success">{shareMessage}</div>
-                ) : null}
                 {isOwnProfile && isThinProfile ? (
                   <div className="panel panel--subtle">
                     <strong>Профилът ти е почти празен.</strong>

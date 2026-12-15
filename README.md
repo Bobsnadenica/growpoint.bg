@@ -12,6 +12,8 @@ GrowPoint is a Bulgarian career-consulting marketplace. It helps clients discove
 
 The project is a React single-page app with a small serverless AWS backend. Its public interface is Bulgarian; the code and operational documentation are English.
 
+Shared links use a [1200 × 630 GrowPoint card](public/assets/social/growpoint-mentors.jpg) across the homepage, directory and expert profiles. The [editable layout](design/share-card.html) is kept outside the public build. To replace the card, export the layout at 1× to a new JPEG filename, update `src/index.html` and `src/lib/seo-data.json`, then check the generated HTML and image with `npm run smoke:prod` after deployment. Sharing apps can cache previously fetched previews.
+
 ## Coming-soon mode and private pre-registration
 
 The presentation starts with a blurred preview, moving connection lights, soft ambient glows and the **Очаквайте скоро** tape. The original colours, type and headline are preserved. Background motion pauses while the form is open and respects reduced-motion preferences. The public footer contains only privacy information; admins access `/admin` directly. Public routes show this screen while the switch is on; authenticated admins can still use the normal site. Login and legal pages remain available. Admins can preview the reveal with `/?preview=soon`.
@@ -270,6 +272,7 @@ Live checks use owner-supplied QA accounts and explicitly authorized disposable 
 
 | Area tested | Result | Remaining issue / scope |
 | --- | --- | --- |
+| Sharing, discovery and booking — 15 December | **316/316 regressions** and **27/27 local billing checks** passed. Chromium and WebKit covered search, filters, sharing fallbacks and calendar navigation. Verified client, expert and admin sign-in and dashboard reads. A selected time in the following month survived client sign-in. | Mobile checks used browser viewports. Conflicting bookings, retries and availability changes used simulated responses. No live booking, email or charge was initiated. |
 | Coming soon and private pre-registration — 10 November | **313/313 regressions pass**; 320/390px and desktop UI checked, including typed-comment focus in light/dark themes. Live browser submission, independent saved-row readback, duplicate protection and authenticated direct CSV download pass. Anonymous export is rejected. Source assets match production; smoke **19/19**, HTTPS **4/4**, CI and legacy Pages pass; full Terraform plan has no changes | Mode **1** is live. Local mode **0** restoration passes; production was kept hidden. Synthetic test row/download removed and admin count returns to zero. Automatic 180-day expiry is configured, not a natural six-month timer test. No payment/email/account change. See [QA details](docs/qa-coming-soon-2026-11-10.md). |
 | Coming-soon visual polish — 11 November | **313/313 regressions pass.** Live desktop/mobile checks confirm the requested text/link removal, moving connection lights, pause/resume during form entry and readable focused comments. CI/Pages, byte verification, smoke **19/19** and HTTPS **4/4** pass | Same colours, typography and headline; CSS/SVG effects add no service. Reduced-motion rules remain in place; no physical-device/OS reduced-motion walkthrough claimed. Backend and payment settings unchanged. |
 | Responsive layouts — 11 November | Chromium and WebKit checks cover 320–1920px, including phone landscape. Profile fields fit their panels, setup tabs wrap, and registration and availability controls stack on narrow phones. | Main-site and signed-in layouts use local previews with synthetic account data. |
@@ -331,6 +334,6 @@ Apply reviewed backend infrastructure before publishing the rebuilt frontend. Lo
 - Verify dashboard counts as an admin and confirm a non-admin cannot access its API.
 - The 3 October disposable clients passed disable/enable/deletion, scheduled-deletion cancellation, registered/orphan S3 cleanup, DynamoDB/referral cleanup and old-session rejection. Still verify natural seven-day purge, expert-booking cleanup and the daily fallback/alert path separately. Suppressed creation is not real signup-email proof.
 - Exercise bookings, chat, uploads, invitations, cancellation, and points after deployment.
-- Keep DKS labelled as a preview until the real integration is implemented and tested.
+- Keep DSK charging disabled until the bank and end-to-end subscription checks are complete.
 
 Do not label the release fully production-verified until these checks pass. Never commit Terraform plans, state, credentials, or personal data. The pre-existing tracked Lambda ZIP is versioned with an authorized backend deployment; do not add other generated archives.

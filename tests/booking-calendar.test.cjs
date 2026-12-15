@@ -60,3 +60,46 @@ test("narrow public booking tracks shrink without clipping the seventh day or pa
   assert.match(css, /\.booking-panel \.cal__weekdays\s*\{[^}]*repeat\(7, minmax\(0, 1fr\)\)/);
   assert.match(css, /\.booking-panel \.cal__cell\s*\{[^}]*min-height:\s*44px;\s*aspect-ratio:\s*auto/);
 });
+
+test("returning from sign-in opens the originally selected day and month", () => {
+  const dates = load("src/app/legacy/availability.ts");
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + 1, 3, 10).toISOString();
+  const selectedSlot = new Date(now.getFullYear(), now.getMonth() + 2, 8, 15).toISOString();
+  const react = {
+    useMemo: fn => fn(),
+    useState: initial => [typeof initial === "function" ? initial() : initial, () => {}]
+  };
+  const markup = require("react-dom/server").renderToStaticMarkup;
+  const calendar = load("src/app/legacy/AvailabilityCalendar.tsx", {
+    react, "react/jsx-runtime": require("react/jsx-runtime"), "./availability": dates
+  }).default;
+  const html = markup(calendar({ mode: "book", availability: [first, selectedSlot], selectedSlot, onSelectSlot() {} }));
+  assert.match(html, /cal__day--selected[^>]*>[^<]*<span class="cal__day-number">8<\/span>/);
+  assert.match(html, /slot-button--active[^>]*aria-pressed="true"[^>]*>15:00<\/button>/);
+});
+
+test("profile refresh cannot silently replace a chosen hour or a lost monthly benefit", () => {
+  const source = readFileSync("src/app/legacy/SiteAppLegacy.tsx", "utf8");
+  const file = ts.createSourceFile("legacy.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const page = file.statements.find(node => ts.isFunctionDeclaration(node) && node.name.text === "ConsultantPage");
+  const refresh = page.body.statements.find(node => ts.isExpressionStatement(node) && node.getText(file).includes("setSelectedSlot") && node.getText(file).includes("hasMonthlyFreeSession"));
+  const callback = refresh.expression.arguments[0].getText(file);
+  const later = new Date(Date.now() + 86400000).toISOString();
+  const selected = new Date(Date.now() + 3600000).toISOString();
+  for (const [slots, free, expected] of [[[selected, later], true, selected], [[later], true, ""], [[selected], false, ""]]) {
+    const context = {
+      consultant: { availability: slots }, selectedSlot: selected, bookingSubmitting: false,
+      useMonthlyFreeSession: true, hasMonthlyFreeSession: () => free,
+      getUpcomingAvailabilitySlots: load("src/app/legacy/availability.ts").getUpcomingAvailabilitySlots,
+      setSelectedSlot: slot => context.selectedSlot = slot,
+      setUseMonthlyFreeSession: active => context.useMonthlyFreeSession = active,
+      setError: message => context.message = message
+    };
+    vm.runInNewContext(`(${callback})()`, context);
+    assert.equal(context.selectedSlot, expected);
+    assert.equal(context.useMonthlyFreeSession, !!expected);
+    assert.equal(!!context.message, !expected);
+  }
+  assert.doesNotMatch(page.getText(file), /setSelectedSlot\([^;]*getUpcomingAvailabilitySlots/);
+});
