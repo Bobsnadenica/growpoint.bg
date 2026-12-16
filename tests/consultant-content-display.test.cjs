@@ -25,18 +25,19 @@ function render(node, extra = "") {
 
 test("actual public hero caps and normalizes biography while retaining experience and empty-profile fallbacks", () => {
   const summary = find(node => ts.isVariableDeclaration(node) && node.name.getText(file) === "profileSummary", page);
-  const truncate = find(node => ts.isFunctionDeclaration(node) && node.name?.text === "truncateText");
-  const summarize = render(summary.initializer, truncate.getText(file));
+  const helper = readFileSync(require.resolve("../src/lib/profile-summary.ts"), "utf8");
+  const summarize = render(summary.initializer, helper);
   assert.equal(summarize({ bio: "  Кратко\nописание.  ", experienceSummary: "Опит" }), "Кратко описание.");
   assert.equal(summarize({ bio: "", experienceSummary: "Опит и практика" }), "Опит и практика");
   assert.equal(summarize({}), "Профилът все още няма описание на работата.");
   assert.equal(summarize({ bio: "а".repeat(190) }), "а".repeat(190));
   const long = "Примерна биография.\n\n" + "Подробности от практиката. ".repeat(30);
   const shortened = summarize({ bio: long });
-  assert.equal(shortened.length, 190);
-  assert.ok(shortened.startsWith("Примерна биография. "));
-  assert.ok(shortened.endsWith("…"));
-  assert.ok(!shortened.includes("\n"));
+  assert.equal(shortened, "Примерна биография.");
+  const intro = "Работя с инженери. Помагам за решения за облачна архитектура, надеждност и автоматизация.";
+  assert.equal(summarize({ bio: intro + " " + "Подробности ".repeat(30) }), intro);
+  assert.match(summarize({ bio: "облачна архитектура ".repeat(30) }), /архитектура…$|облачна…$/);
+  assert.equal(summarize({ bio: "а".repeat(300) }), "Виж пълното описание в профила.");
 });
 
 test("complete biography and experience render as escaped multiline text rather than raw HTML", () => {

@@ -93,12 +93,18 @@ test("native search submission trims and commits once while URL navigation resyn
   assert.equal(prevented, true);
   assert.deepEqual(calls, [{ q: "CV", city: "София", kind: "mentor", recommended: "1", persona: "career-leadership" }]);
   const users = fn("UsersPage");
-  const sync = find(node => ts.isCallExpression(node) && node.expression.getText(file) === "useEffect" && node.arguments[0]?.getText(file).includes("setQueryDraft(query)") && node.arguments[0]?.getText(file).includes("setCityDraft(city)"), users);
-  const drafts = {};
+  const sync = (field, setter) => {
+    const effect = find(node => ts.isCallExpression(node) && node.expression.getText(file) === "useEffect" &&
+      node.arguments[0]?.getText(file).includes(setter), users);
+    assert.deepEqual(effect.arguments[1].elements.map(item => item.getText(file)), [field]);
+    run(effect.arguments[0], syncContext)();
+  };
+  const drafts = { query: "new typing" };
   const syncContext = { query: "back query", city: "back city", setQueryDraft: value => drafts.query = value, setCityDraft: value => drafts.city = value };
-  run(sync.arguments[0], syncContext)();
+  sync("city", "setCityDraft(city)");
+  assert.deepEqual(drafts, { query: "new typing", city: "back city" });
+  sync("query", "setQueryDraft(query)");
   assert.deepEqual(drafts, { query: "back query", city: "back city" });
-  assert.deepEqual(sync.arguments[1].elements.map(item => item.getText(file)), ["query", "city"]);
   const load = find(node => ts.isCallExpression(node) && node.expression.getText(file) === "useEffect" && node.arguments[0]?.getText(file).includes(".listConsultants({ query: directorySearchTerm(query), city })"), users);
   assert.deepEqual(load.arguments[1].elements.map(item => item.getText(file)), ["city", "query", "publicRevision"]);
 });

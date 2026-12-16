@@ -12,11 +12,22 @@ const topicGoals: Record<string, string> = {
   "creative-practical": "Искам да развия практическо умение."
 };
 
+export function SearchSubmit() {
+  return (
+    <button className="primary-button expert-search-submit" type="submit" aria-label="Търси">
+      <span>Търси</span>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" />
+      </svg>
+    </button>
+  );
+}
+
 export function HomeSearch() {
   const navigate = useNavigate();
   return (
     <div className="home-search">
-      <form role="search" aria-label="Търсене на експерт" onSubmit={event => {
+      <form className="expert-search-form" role="search" aria-label="Търсене на експерт" onSubmit={event => {
         event.preventDefault();
         const query = String(new FormData(event.currentTarget).get("q") || "").trim();
         navigate(query ? `/users?q=${encodeURIComponent(query)}` : "/users");
@@ -28,7 +39,7 @@ export function HomeSearch() {
           </svg>
           <input type="search" name="q" placeholder="Име, умение или тема" enterKeyHint="search" />
         </label>
-        <button type="submit" className="primary-button">Търси</button>
+        <SearchSubmit />
       </form>
       <div className="home-search__links">
         <Link to="/users">Всички експерти <span aria-hidden="true">→</span></Link>

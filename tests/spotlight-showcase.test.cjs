@@ -7,6 +7,10 @@ const ts = require("typescript");
 const compiled = ts.transpileModule(readFileSync(require.resolve("../src/app/components/SpotlightShowcase.tsx"), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX }
 }).outputText;
+const helper = { exports: {} };
+vm.runInNewContext(ts.transpileModule(readFileSync(require.resolve("../src/lib/profile-summary.ts"), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+}).outputText, helper);
 const profile = (extra = {}) => ({
   consultantId: "fixture-expert", packageTier: "spotlight", slug: "fixture expert",
   name: "Фиктивен Експерт · Пример", headline: "Примерен профил — кариера", bio: "Фиктивна биография.",
@@ -27,6 +31,7 @@ function mount(initial) {
     } },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "react-router-dom": { Link: "a" },
+    "../../lib/profile-summary": helper.exports,
     "../../lib/url": { resolvePublicUrl: value => value }
   };
   const exports = {};

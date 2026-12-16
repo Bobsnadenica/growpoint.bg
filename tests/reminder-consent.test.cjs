@@ -58,6 +58,10 @@ function reminders({ configured = true, failClient = false, secondPage = false, 
         return { Items: [copy(booking)] };
       case "GetCommand": return { Item: input.TableName === "unit-consultants" ? { ownerUserId: "expert", name: "Expert" } : { userId: input.Key.userId, email: `${input.Key.userId}@example.invalid`, name: "QA" } };
       case "SendEmailCommand": {
+        for (const part of ["Text", "Html"]) {
+          assert.ok(input.Content.Simple.Body[part].Data.includes("dashboard/#sessions"));
+          assert.ok(input.Content.Simple.Body[part].Data.includes("българско време"));
+        }
         const to = input.Destination.ToAddresses[0]; emails.push(to);
         if (to.startsWith("client") && failClient) throw Object.assign(new Error("SES test rejection"), { name: "MessageRejected" });
         return {};

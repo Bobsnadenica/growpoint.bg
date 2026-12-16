@@ -18,6 +18,7 @@ import {
   useSearchParams
 } from "react-router-dom";
 import { api } from "../../lib/api";
+import { profileExcerpt } from "../../lib/profile-summary";
 import ProfileShare from "../components/ProfileShare";
 import ExpertBillingPanel from "../components/ExpertBillingPanel";
 import { billingApi } from "../../lib/billing";
@@ -54,7 +55,7 @@ import AvailabilityCalendar from "./AvailabilityCalendar";
 import HeroAnimation from "./HeroAnimation";
 import ConsultantAvailabilityEditor from "../components/ConsultantAvailabilityEditor";
 import ScheduledDeletionPanel from "../components/ScheduledDeletionPanel";
-import { HomeGuide, HomeSearch, HomeTopics } from "../components/HomeDiscovery";
+import { HomeGuide, HomeSearch, HomeTopics, SearchSubmit } from "../components/HomeDiscovery";
 import { TopicPreviewDetail, TopicPreviewList } from "../components/TopicPreviews";
 import { hasPendingAccountDeletion } from "../../lib/account-deletion";
 import SpotlightShowcase from "../components/SpotlightShowcase";
@@ -574,18 +575,8 @@ function getConsultantLocationLabel(consultant: ConsultantProfile) {
   return consultant.city || "Онлайн / дистанционно";
 }
 
-function truncateText(value: string, maxLength = 180) {
-  const normalized = String(value || "").replace(/\s+/g, " ").trim();
-
-  if (normalized.length <= maxLength) {
-    return normalized;
-  }
-
-  return `${normalized.slice(0, maxLength - 1).trimEnd()}…`;
-}
-
 function getConsultantDirectorySummary(consultant: ConsultantProfile) {
-  return truncateText(
+  return profileExcerpt(
     consultant.experienceSummary || consultant.bio || getConsultantWorkApproach(consultant),
     190
   );
@@ -1332,10 +1323,9 @@ export function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    setQueryDraft(query);
-    setCityDraft(city);
-  }, [query, city]);
+  // A city-only navigation must not overwrite a new query typed during the transition.
+  useEffect(() => setQueryDraft(query), [query]);
+  useEffect(() => setCityDraft(city), [city]);
 
   useEffect(() => {
     // Topic links and the return to all experts can both stay on /users.
@@ -1499,22 +1489,29 @@ export function UsersPage() {
       <section className="section section--tight" id="directory-results">
         <div className="container">
           <div className="directory-controls">
-            <form className="filter-bar directory-filter-bar" id="expert-search" onSubmit={handleDirectorySearch} role="search" aria-label="Търсене на експерти">
+            <form className="filter-bar directory-filter-bar expert-search-form" id="expert-search" onSubmit={handleDirectorySearch} role="search" aria-label="Търсене на експерти">
               <label>
-                Име, умение или тема
+                <span className="directory-search-label">Търсене на експерт</span>
                 <input
                   value={queryDraft}
                   onChange={(event) => setQueryDraft(event.target.value)}
                   type="search"
                   enterKeyHint="search"
-                  placeholder="Например Cloud или AI"
+                  placeholder="Име или тема"
                 />
               </label>
-              <button className="primary-button" type="submit">Търси</button>
+              <SearchSubmit />
             </form>
 
             <details className="directory-topics" ref={filtersRef}>
-              <summary>Теми и филтри<span aria-hidden="true" /></summary>
+              <summary title="Теми и филтри">
+                <span className="directory-filter-label">Теми и филтри</span>
+                <span className="directory-chevron" aria-hidden="true" />
+                <svg className="directory-filter-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                  <path d="M3 7h3m5 0h10M3 17h10m5 0h3" />
+                  <circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+                </svg>
+              </summary>
               <div className="directory-options">
                 <div className="directory-city">
                   <label>
@@ -1892,11 +1889,11 @@ export function ConsultantPage() {
   const visibleAvailability = getUpcomingAvailabilitySlots(consultant.availability, Number.POSITIVE_INFINITY, 5);
   const themeStyle = getConsultantThemeStyle(consultant);
   const hasTheme = hasConsultantTheme(consultant);
-  const profileSummary = truncateText(
+  const profileSummary = profileExcerpt(
     consultant.bio ||
     consultant.experienceSummary ||
     "Профилът все още няма описание на работата.",
-    190
+    260
   );
   const submitBooking = async (event: FormEvent) => {
     event.preventDefault();
@@ -3619,6 +3616,42 @@ export function DashboardPage() {
   const [messageSendingId, setMessageSendingId] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [sessionsRevision, setSessionsRevision] = useState(0);
+  const [refreshingSessions, setRefreshingSessions] = useState(false);
+  const [sessionsError, setSessionsError] = useState("");
+  const bookingsRef = useRef(bookings);
+  bookingsRef.current = bookings;
+
+  // Fetch just the session list on open and return, without losing profile edits.
+  useEffect(() => {
+    if (!sessionsOpen || !token) return;
+    let active = true;
+    let busy = false;
+    const refresh = async () => {
+      if (busy) return;
+      busy = true;
+      const snapshot = bookingsRef.current;
+      setRefreshingSessions(true);
+      setSessionsError("");
+      try {
+        const updated = await api.listBookings(token);
+        // Never undo a booking action that finished while the list was in flight.
+        if (active) setBookings(current => current === snapshot ? updated : current);
+      } catch {
+        if (active) setSessionsError("Не успяхме да обновим сесиите. Опитай отново.");
+      } finally {
+        busy = false;
+        if (active) setRefreshingSessions(false);
+      }
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [sessionsOpen, sessionsRevision, token]);
+
   const sessionsDialog = useRef<HTMLDivElement>(null);
   useModalFocus(sessionsOpen, sessionsDialog, () => setSessionsOpen(false));
   useLiveBookingMessages(token, sessionsOpen ? openMessageBookingId : null, (items, status) => {
@@ -5780,8 +5813,6 @@ export function DashboardPage() {
               const canMessage = isConfirmed;
               const canReview =
                 !consultantView && reviewWindowOpen && bothConfirmedSession && !booking.review;
-              const reviewPendingHint =
-                !consultantView && isConfirmed && !sessionEnded && !booking.review;
               const reviewConfirmationHint =
                 !consultantView &&
                 isConfirmed &&
@@ -5803,17 +5834,18 @@ export function DashboardPage() {
               return (
                 <article className="booking-item" key={booking.bookingId}>
                   <div className="booking-item__main">
-                    <strong>
-                      {consultantView
-                        ? booking.clientName || "Потребител"
-                        : booking.consultantName}
-                    </strong>
-                    <p>{formatDate(booking.scheduledAt)}</p>
+                    <div className="booking-item__identity">
+                      <strong>{consultantView ? booking.clientName || "Потребител" : booking.consultantName}</strong>
+                      <span className={`status-badge status-badge--${booking.status}`}>
+                        {formatBookingStatusLabel(booking.status)}
+                      </span>
+                    </div>
+                    <p><time dateTime={booking.scheduledAt}>{formatDate(booking.scheduledAt)}</time> · {sessionLengthMinutes} мин.</p>
                     {consultantView && booking.clientEmail ? (
                       <p className="form-note">{booking.clientEmail}</p>
                     ) : null}
                     {booking.note ? (
-                      <p className="booking-item__note">„{booking.note}"</p>
+                      <p className="booking-item__note">„{booking.note}“</p>
                     ) : null}
                     {isDeclined && booking.declineReason ? (
                       <p className="form-note">Причина: {booking.declineReason}</p>
@@ -5829,12 +5861,7 @@ export function DashboardPage() {
                       <p className="form-note">
                         Отзив: {"★".repeat(booking.review.rating)}
                         {"☆".repeat(5 - booking.review.rating)}
-                        {booking.review.comment ? ` — „${booking.review.comment}"` : ""}
-                      </p>
-                    ) : null}
-                    {reviewPendingHint ? (
-                      <p className="form-note">
-                        Възможност за отзив след {formatDate(new Date(sessionEndMs).toISOString())}.
+                        {booking.review.comment ? ` — „${booking.review.comment}“` : ""}
                       </p>
                     ) : null}
                     {isConfirmed && sessionEnded ? (
@@ -5866,7 +5893,7 @@ export function DashboardPage() {
                         onSaved={(updated) =>
                           setBookings((current) =>
                             current.map((item) =>
-                              item.bookingId === updated.bookingId ? updated : item
+                              item.bookingId === updated.bookingId ? { ...item, ...updated } : item
                             )
                           )
                         }
@@ -5907,9 +5934,6 @@ export function DashboardPage() {
                     ) : null}
                   </div>
                   <div className="booking-item__actions">
-                    <span className={`status-badge status-badge--${booking.status}`}>
-                      {formatBookingStatusLabel(booking.status)}
-                    </span>
                     {canDecide ? (
                       <>
                         <button
@@ -6024,29 +6048,34 @@ export function DashboardPage() {
                 <div className="modal-card sessions-modal">
                   {error ? <p className="form-note form-note--error" role="alert">{error}</p> : null}
                   <header className="dashboard-bookings__head">
-                    <div>
-                      <h2>Моите сесии</h2>
-                      <p className="section-caption">
-                        Всички заявки и потвърдени срещи са събрани тук.
-                      </p>
-                    </div>
+                    <h2>Моите сесии</h2>
                     <div className="sessions-modal__head-actions">
-                      {bookings.length ? (
-                        <span className="dashboard-bookings__count">
-                          {upcoming.length} предстоящи · {pastOrCancelled.length} архив
-                        </span>
-                      ) : null}
+                      <button
+                        className="ghost-button"
+                        type="button"
+                        disabled={refreshingSessions}
+                        onClick={() => setSessionsRevision(current => current + 1)}
+                      >
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M20 5v6h-6M20 11a8 8 0 1 0-2 6" />
+                        </svg>
+                        <span>{refreshingSessions ? "Обновяване…" : "Обнови"}</span>
+                      </button>
                       <button
                         className="ghost-button"
                         type="button"
                         onClick={() => setSessionsOpen(false)}
                       >
-                        Затвори
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                          <path d="M6 6l12 12M6 18 18 6" />
+                        </svg>
+                        <span>Затвори</span>
                       </button>
                     </div>
                   </header>
 
-                {bookings.length === 0 ? (
+                {sessionsError ? <p className="form-note form-note--error" role="alert">{sessionsError}</p> : null}
+                {bookings.length === 0 && (refreshingSessions || sessionsError) ? null : bookings.length === 0 ? (
                   <DashboardEmptyState
                     title={
                       consultantView
@@ -6375,7 +6404,8 @@ function BookingMeetingLink({
   token: string;
   onSaved: (updated: Booking) => void;
 }) {
-  const [draft, setDraft] = useState(booking.meetingLink || "");
+  const [editedLink, setEditedLink] = useState<string | null>(null);
+  const draft = editedLink ?? booking.meetingLink ?? "";
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
 
@@ -6389,6 +6419,7 @@ function BookingMeetingLink({
       setErr("");
       try {
         const updated = await api.setBookingMeetingLink(token, booking.bookingId, link);
+        setEditedLink(null);
         onSaved(updated);
       } catch (value) {
         setErr(value instanceof Error ? value.message : "Неуспешно записване на линк.");
@@ -6399,37 +6430,52 @@ function BookingMeetingLink({
     return (
       <div className="booking-meeting-link">
         <label className="form-note" htmlFor={`ml-${booking.bookingId}`}>
-          Линк за онлайн срещата (потребителят го вижда след плащане)
+          Линк за онлайн срещата
         </label>
         <div className="booking-meeting-link__row">
           <input
             id={`ml-${booking.bookingId}`}
             type="url"
-            placeholder="https://meet.google.com/..."
+            placeholder="https://…"
+            aria-describedby={`ml-help-${booking.bookingId}`}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => setEditedLink(event.target.value)}
             disabled={saving}
           />
           <button
             className="ghost-button"
             type="button"
             onClick={save}
-            disabled={saving || !draft.trim()}
+            disabled={saving || !draft.trim() || draft.trim() === booking.meetingLink}
           >
             {saving ? "Записваме..." : booking.meetingLink ? "Обнови линк" : "Запази линк"}
           </button>
         </div>
-        {err ? <p className="form-note">{err}</p> : null}
+        <p id={`ml-help-${booking.bookingId}`} className="form-note">
+          <span role="status">{booking.meetingLink && editedLink === null
+            ? "Линкът е запазен."
+            : "Създай среща в Zoom, Teams или друга платформа и постави линка тук."}</span>{" "}
+          {booking.paymentStatus === "free" || booking.paymentStatus === "paid"
+            ? "Клиентът ще го вижда в „Моите сесии“."
+            : "Клиентът ще го види след потвърдено плащане."}
+        </p>
+        {err ? <p className="form-note" role="alert">{err}</p> : null}
       </div>
     );
   }
 
   if (booking.meetingLink && !booking.meetingLinkLocked) {
+    let host: string;
+    try {
+      const url = new URL(booking.meetingLink);
+      if (url.protocol !== "https:" || url.username || url.password) return null;
+      host = url.hostname;
+    } catch { return null; }
     return (
       <p className="booking-meeting-link">
-        Връзка за срещата:{" "}
-        <a href={booking.meetingLink} target="_blank" rel="noreferrer">
-          {booking.meetingLink}
+        <span className="form-note">{host}</span>
+        <a className="ghost-button" href={booking.meetingLink} target="_blank" rel="noopener noreferrer">
+          Отвори срещата <span aria-hidden="true">↗</span>
         </a>
       </p>
     );
@@ -6439,7 +6485,7 @@ function BookingMeetingLink({
       <p className="form-note">Връзката за срещата още не е достъпна. За съдействие с резервацията <Link to="/contact">се свържи с нас</Link>.</p>
     );
   }
-  return null;
+  return <p className="form-note">Линкът за онлайн срещата ще се появи тук, когато експертът го добави.</p>;
 }
 
 function BookingMessages({

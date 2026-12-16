@@ -152,10 +152,45 @@ test("metrics exclude internal/example rows and deduplicate experts, without exp
 
 test("meeting links remain locked in every client serialization until paid/free", () => {
   const api = loadApi();
-  const booking = { clientId: "client", meetingLink: "https://example.invalid/private-meeting", paymentStatus: "unpaid" };
+  const booking = { status: "confirmed", clientId: "client", meetingLink: "https://example.invalid/private-meeting", paymentStatus: "unpaid" };
   assert.equal(api.test.bookingForViewer(booking, "client").meetingLink, "");
   assert.equal(api.test.bookingForViewer(booking, "owner").meetingLink, booking.meetingLink);
-  for (const paymentStatus of ["paid", "free"]) assert.equal(api.test.bookingForViewer({ ...booking, paymentStatus }, "client").meetingLinkLocked, false);
+  for (const paymentStatus of ["paid", "free"]) {
+    const confirmed = api.test.bookingForViewer({ ...booking, paymentStatus }, "client");
+    assert.equal(confirmed.meetingLinkLocked, false);
+    assert.equal(confirmed.meetingLink, booking.meetingLink);
+    for (const status of ["pending", "cancelled", "declined"]) {
+      const locked = api.test.bookingForViewer({ ...booking, status, paymentStatus }, "client");
+      assert.equal(locked.meetingLinkLocked, true);
+      assert.equal(locked.meetingLink, "");
+    }
+  }
+});
+
+test("meeting URLs preserve long provider tokens and reject insecure or malformed input", () => {
+  const { normalizeMeetingLink } = loadApi().test;
+  const long = "https://meet.example.invalid/session?id=" + "a".repeat(1500);
+  assert.equal(normalizeMeetingLink(long), long);
+  for (const link of ["http://meet.example.invalid", "https://name:secret@example.invalid", "javascript:void(0)", long + " ".repeat(2) + "x", long.repeat(3)]) {
+    assert.equal(normalizeMeetingLink(link), "");
+  }
+});
+
+test("calendar exports fold by UTF-8 bytes and keep rescheduled booking duration and destination", () => {
+  const { buildIcsForBooking } = loadApi().test;
+  const name = "Кариерно развитие 🌱".repeat(8);
+  const calendar = buildIcsForBooking({
+    booking: { bookingId: "session", status: "confirmed", scheduledAt: "2027-01-03T08:30:00Z",
+      sessionLengthMinutes: 45, rescheduleCount: 2, note: "Начало\rEND:VEVENT", meetingLink: "https://private.invalid" },
+    consultant: { name, sessionLengthMinutes: 90 }
+  });
+  assert.ok(calendar.split("\r\n").every(line => Buffer.byteLength(line) <= 75));
+  const unfolded = calendar.replace(/\r\n /g, "");
+  assert.ok(unfolded.includes(name));
+  assert.ok(unfolded.includes("SEQUENCE:2\r\nDTSTART:20270103T083000Z\r\nDTEND:20270103T091500Z"));
+  assert.ok(unfolded.includes("Начало\\nEND:VEVENT"));
+  assert.ok(unfolded.includes("dashboard/#sessions"));
+  assert.ok(!unfolded.includes("private.invalid"));
 });
 
 test("SES accepted, failed and skipped outcomes count correctly", async () => {

@@ -125,7 +125,7 @@ function appUrl(path = "") {
   }
 }
 
-const APP_DASHBOARD_URL = appUrl("dashboard/");
+const APP_SESSIONS_URL = appUrl("dashboard/#sessions");
 const APP_USERS_URL = appUrl("users/");
 const CONTACT_EMAIL = "contactus@growpoint.bg";
 const BGN_PER_EUR = 1.95583;
@@ -479,29 +479,29 @@ function computeUserProfileCompletion(user) {
   return Math.round((filled / checks.length) * 100);
 }
 
-// Validate + normalize a consultant-provided meeting link (https/http only).
+// Allow the expert to use any provider. Never truncate a signed meeting URL.
 function normalizeMeetingLink(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
   try {
     const url = new URL(raw);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return "";
-    return raw.slice(0, 2000);
+    if (!/^https:\/\//iu.test(raw) || url.protocol !== "https:" || url.username || url.password ||
+        raw.length > 4096 || /[\s\\\u0000-\u001f]/u.test(raw)) return "";
+    return raw;
   } catch {
     return "";
   }
 }
 
-// The meeting link is released to the client only once the booking is paid for
-// (Stripe later), redeemed with points ("free"), or an admin marks it paid.
+// Both the monthly offer and redeemed points use the free-session status.
 function isBookingPaid(booking) {
   return booking?.paymentStatus === "free" || booking?.paymentStatus === "paid";
 }
 
 function bookingForViewer(booking, userId) {
   if (booking.clientId !== userId) return booking;
-  const locked = !isBookingPaid(booking);
-  return { ...booking, meetingLink: locked ? "" : booking.meetingLink, meetingLinkLocked: locked };
+  const locked = booking.status !== "confirmed" || !isBookingPaid(booking);
+  return { ...booking, meetingLink: locked ? "" : normalizeMeetingLink(booking.meetingLink), meetingLinkLocked: locked };
 }
 
 // Refund the 100 points spent on a free consultation if the booking is
@@ -995,7 +995,7 @@ function formatBookingDateTimeBg(value) {
       dateStyle: "full",
       timeStyle: "short",
       timeZone: "Europe/Sofia"
-    }).format(parsed);
+    }).format(parsed) + " (българско време)";
   } catch {
     return parsed.toISOString();
   }
@@ -1088,10 +1088,10 @@ async function sendBookingRequestedEmails({ consultantOwner, consultant, client,
           `Здравей, ${consultantOwner.name || consultant.name},\n\n` +
           `${client.name || client.email} (${client.email}) заяви консултация с теб.\n\n` +
           `Час: ${when}\n` +
-          `Продължителност: ${consultant.sessionLengthMinutes || 60} минути\n` +
+          `Продължителност: ${booking.sessionLengthMinutes || consultant.sessionLengthMinutes || 60} минути\n` +
           `Статус: чака потвърждение${noteLine}\n\n` +
           `Отвори таблото си, за да приемеш или откажеш заявката:\n` +
-          `${APP_DASHBOARD_URL}`
+          `${APP_SESSIONS_URL}`
       })
     );
   }
@@ -1105,10 +1105,10 @@ async function sendBookingRequestedEmails({ consultantOwner, consultant, client,
           `Здравей, ${client.name || ""},\n\n` +
           `Заявката ти за консултация с ${consultant.name} е изпратена и чака потвърждение.\n\n` +
           `Час: ${when}\n` +
-          `Продължителност: ${consultant.sessionLengthMinutes || 60} минути\n` +
+          `Продължителност: ${booking.sessionLengthMinutes || consultant.sessionLengthMinutes || 60} минути\n` +
           `Формат: ${(consultant.sessionModes || []).join(", ") || "Онлайн"}\n\n` +
           `Ще получиш отделно известие, когато консултантът приеме или откаже заявката.\n\n` +
-          `Виж заявките си в таблото: ${APP_DASHBOARD_URL}`
+          `Моите сесии: ${APP_SESSIONS_URL}`
       })
     );
   }
@@ -1130,10 +1130,10 @@ async function sendBookingAcceptedEmails({ consultantOwner, consultant, client, 
           `Здравей, ${client.name || ""},\n\n` +
           `${consultant.name} потвърди заявката ти за консултация.\n\n` +
           `Час: ${when}\n` +
-          `Продължителност: ${consultant.sessionLengthMinutes || 60} минути\n` +
+          `Продължителност: ${booking.sessionLengthMinutes || consultant.sessionLengthMinutes || 60} минути\n` +
           `Формат: ${(consultant.sessionModes || []).join(", ") || "Онлайн"}\n\n` +
-          `Ще получиш напомняне 24 часа преди срещата.\n\n` +
-          `Табло: ${APP_DASHBOARD_URL}`
+          `В „Моите сесии“ ще намериш актуалния час и линка, когато е достъпен.\n\n` +
+          `Моите сесии: ${APP_SESSIONS_URL}`
       })
     );
   }
@@ -1149,8 +1149,8 @@ async function sendBookingAcceptedEmails({ consultantOwner, consultant, client, 
           `Час: ${when}\n` +
           `Потребител: ${booking.clientName || ""} (${booking.clientEmail || ""})\n` +
           (booking.note ? `Бележка: ${booking.note}\n` : "") +
-          `\nЩе получиш напомняне 24 часа преди срещата.\n\n` +
-          `Табло: ${APP_DASHBOARD_URL}`
+          `\nВ „Моите сесии“ ще намериш актуалния час и линка, когато е достъпен.\n\n` +
+          `Моите сесии: ${APP_SESSIONS_URL}`
       })
     );
   }
@@ -1185,7 +1185,7 @@ async function sendBookingRescheduledEmails({
       (needsReConfirmation
         ? `Тъй като часът беше потвърден преди, ${consultant.name} ще трябва да приеме новия час. Ще получиш отделно известие при потвърждение.\n\n`
         : `Резервацията остава с актуален статус.\n\n`) +
-      `Табло: ${APP_DASHBOARD_URL}`;
+      `Моите сесии: ${APP_SESSIONS_URL}`;
     tasks.push(sendEmail({ to: client.email, subject: clientSubject, text: clientBody }));
   }
 
@@ -1202,7 +1202,7 @@ async function sendBookingRescheduledEmails({
       (needsReConfirmation
         ? `Новият час чака твоето потвърждение. Отвори таблото си, за да приемеш или откажеш.\n\n`
         : `Резервацията е актуализирана.\n\n`) +
-      `Табло: ${APP_DASHBOARD_URL}`;
+      `Моите сесии: ${APP_SESSIONS_URL}`;
     tasks.push(
       sendEmail({ to: consultantOwner.email, subject: consultantSubject, text: consultantBody })
     );
@@ -1235,7 +1235,7 @@ async function sendBookingReminderEmails({ consultantOwner, consultant, client, 
     tasks.push(
       sendEmail({
         to: client.email,
-        subject: `Напомняне: консултация с ${booking.consultantName || consultant?.name || ""} утре`,
+        subject: `Напомняне: консултация с ${booking.consultantName || consultant?.name || ""}`,
         text:
           `Здравей, ${client.name || ""},\n\n` +
           `Напомняме ти за резервираната консултация:\n\n` +
@@ -1244,8 +1244,8 @@ async function sendBookingReminderEmails({ consultantOwner, consultant, client, 
           (consultant?.sessionModes?.length
             ? `Формат: ${consultant.sessionModes.join(", ")}\n`
             : "") +
-          `\nАко не можеш да присъстваш, моля откажи резервацията от таблото:\n` +
-          `${APP_DASHBOARD_URL}`
+          `\nОтвори „Моите сесии“ за подробности, линк към срещата или промяна на часа:\n` +
+          `${APP_SESSIONS_URL}`
       }).then(result => { outcomes.client = result.status; })
     );
   }
@@ -1254,14 +1254,14 @@ async function sendBookingReminderEmails({ consultantOwner, consultant, client, 
     tasks.push(
       sendEmail({
         to: consultantOwner.email,
-        subject: `Напомняне: консултация с ${booking.clientName || "потребител"} утре`,
+        subject: `Напомняне: консултация с ${booking.clientName || "потребител"}`,
         text:
           `Здравей, ${consultantOwner.name || consultant?.name || ""},\n\n` +
           `Напомняме ти за резервираната консултация:\n\n` +
           `Час: ${when}\n` +
           `Потребител: ${booking.clientName || ""} (${booking.clientEmail || ""})\n` +
           (booking.note ? `\nБележка: ${booking.note}\n` : "") +
-          `\nТабло: ${APP_DASHBOARD_URL}`
+          `\nМоите сесии: ${APP_SESSIONS_URL}`
       }).then(result => { outcomes.consultant = result.status; })
     );
   }
@@ -1370,12 +1370,12 @@ async function sendDueReminders() {
 
       const reminderWhen = formatBookingDateTimeBg(booking.scheduledAt);
       await appendReminderNotification(booking, booking.clientId, "clientReminderNotifiedAt", {
-        title: `Утре имаш консултация с ${booking.consultantName || consultant?.name || ""}`,
+        title: `Предстояща консултация с ${booking.consultantName || consultant?.name || ""}`,
         body: `Час: ${reminderWhen}.`
       });
       if (consultant?.ownerUserId) {
         await appendReminderNotification(booking, consultant.ownerUserId, "consultantReminderNotifiedAt", {
-          title: `Утре имаш консултация с ${booking.clientName || "потребител"}`,
+          title: `Предстояща консултация с ${booking.clientName || "потребител"}`,
           body: `Час: ${reminderWhen}.`
         });
       }
@@ -1409,7 +1409,7 @@ async function sendBookingCancelledEmail({ recipient, consultantName, scheduledA
       : `Здравей, ${recipient.name || ""},\n\n` +
         `Потребителят отказа резервацията за ${when}.\n\n` +
         `Часът е свободен отново и може да бъде резервиран от друг потребител.\n\n` +
-        `Табло: ${APP_DASHBOARD_URL}`;
+        `Моите сесии: ${APP_SESSIONS_URL}`;
 
   await sendEmail({ to: recipient.email, subject, text });
 }
@@ -4055,7 +4055,7 @@ async function acceptBooking({ claims, bookingId, meetingLink }) {
   await appendUserNotification(booking.clientId, {
     type: "booking_accepted",
     title: `${consultant.name} потвърди резервацията`,
-    body: `Час: ${acceptWhen}. Ще получиш напомняне 24 часа преди срещата.`
+    body: `Час: ${acceptWhen}. В „Моите сесии“ ще намериш актуалния час и линка, когато е достъпен.`
   });
   await appendUserNotification(consultant.ownerUserId, {
     type: "booking_accepted",
@@ -4201,7 +4201,7 @@ async function rescheduleBooking(event) {
     ExpressionAttributeValues: { ":consultantId": consultant.consultantId }
   });
   const sessionMs =
-    (Number(consultant.sessionLengthMinutes) || 60) * 60 * 1000;
+    (Number(booking.sessionLengthMinutes) || Number(consultant.sessionLengthMinutes) || 60) * 60 * 1000;
   const newStart = newScheduledAt.getTime();
   const newEnd = newStart + sessionMs;
   const hasConflict = existingBookings.some((item) => {
@@ -4492,26 +4492,32 @@ function formatIcsTimestamp(date) {
 function icsEscape(value) {
   return String(value || "")
     .replace(/\\/g, "\\\\")
-    .replace(/\n/g, "\\n")
+    .replace(/\r\n|\r|\n/g, "\\n")
     .replace(/,/g, "\\,")
     .replace(/;/g, "\\;");
 }
 
 function foldIcsLine(line) {
-  // RFC 5545 §3.1: lines should not exceed 75 octets — fold with CRLF + space.
-  if (line.length <= 75) return line;
+  // RFC 5545 §3.1 counts UTF-8 bytes, including the continuation space.
   const chunks = [];
-  let i = 0;
-  while (i < line.length) {
-    chunks.push((i === 0 ? "" : " ") + line.slice(i, i + 73));
-    i += 73;
+  let chunk = "";
+  let bytes = 0;
+  for (const character of line) {
+    const size = Buffer.byteLength(character);
+    if (bytes + size > 75) {
+      chunks.push(chunk);
+      chunk = " ";
+      bytes = 1;
+    }
+    chunk += character;
+    bytes += size;
   }
-  return chunks.join("\r\n");
+  return [...chunks, chunk].join("\r\n");
 }
 
 function buildIcsForBooking({ booking, consultant }) {
   const start = new Date(booking.scheduledAt);
-  const sessionMs = (Number(consultant.sessionLengthMinutes) || 60) * 60 * 1000;
+  const sessionMs = (Number(booking.sessionLengthMinutes) || Number(consultant.sessionLengthMinutes) || 60) * 60 * 1000;
   const end = new Date(start.getTime() + sessionMs);
   const now = new Date();
   const uid = `${booking.bookingId}@growpoint`;
@@ -4521,7 +4527,7 @@ function buildIcsForBooking({ booking, consultant }) {
     `Консултант: ${consultant.name}\n` +
     `Формат: ${(consultant.sessionModes || []).join(", ") || "Онлайн"}\n` +
     (booking.note ? `Бележка: ${booking.note}\n` : "") +
-    `Табло: ${APP_DASHBOARD_URL}`;
+    `Моите сесии: ${APP_SESSIONS_URL}`;
 
   const lines = [
     "BEGIN:VCALENDAR",
@@ -4532,6 +4538,7 @@ function buildIcsForBooking({ booking, consultant }) {
     "BEGIN:VEVENT",
     `UID:${icsEscape(uid)}`,
     `DTSTAMP:${formatIcsTimestamp(now)}`,
+    `SEQUENCE:${Number(booking.rescheduleCount) || 0}`,
     `DTSTART:${formatIcsTimestamp(start)}`,
     `DTEND:${formatIcsTimestamp(end)}`,
     `SUMMARY:${icsEscape(`Консултация с ${consultant.name}`)}`,
@@ -4540,7 +4547,7 @@ function buildIcsForBooking({ booking, consultant }) {
     "END:VEVENT",
     "END:VCALENDAR"
   ];
-  return lines.map(foldIcsLine).join("\r\n");
+  return lines.map(foldIcsLine).join("\r\n") + "\r\n";
 }
 
 async function downloadBookingIcs(event) {
@@ -4556,6 +4563,7 @@ async function downloadBookingIcs(event) {
     booking.clientId === claims.sub || consultant.ownerUserId === claims.sub;
   if (!isOwner) return forbidden("Not allowed.");
 
+  if (booking.status !== "confirmed") return badRequest("Добави срещата в календара след потвърждение.");
   const ics = buildIcsForBooking({ booking, consultant });
   return {
     statusCode: 200,
@@ -5710,7 +5718,9 @@ async function setBookingMeetingLink(event) {
       TableName: env.bookingsTable,
       Key: { bookingId },
       UpdateExpression: "SET meetingLink = :link",
-      ExpressionAttributeValues: { ":link": link }
+      ConditionExpression: "#s = :confirmed AND scheduledAt = :scheduled AND consultantId = :expert",
+      ExpressionAttributeNames: { "#s": "status" },
+      ExpressionAttributeValues: { ":link": link, ":confirmed": "confirmed", ":scheduled": booking.scheduledAt, ":expert": consultant.consultantId }
     })
   );
 

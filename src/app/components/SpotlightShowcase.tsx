@@ -1,3 +1,4 @@
+import { profileExcerpt } from "../../lib/profile-summary";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ConsultantProfile } from "../../lib/types";
@@ -36,7 +37,7 @@ function SpotlightCard({ profile }: { profile: ConsultantProfile }) {
     <div className="spotlight-showcase__copy">
       <span className="plan-pill">Spotlight · представен експерт</span>
       <h2>{profile.name}</h2>
-      <p>{profile.headline || profile.bio.slice(0, 180)}</p>
+      <p>{profile.headline || profileExcerpt(profile.bio)}</p>
       {topics.length ? <ul className="spotlight-showcase__topics" aria-label="Теми на профила">
         {topics.map(topic => <li key={topic}>{topic}</li>)}
       </ul> : null}

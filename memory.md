@@ -2,6 +2,12 @@
 
 Last reviewed: 2026-12-16. This is the canonical project memory. The latest dated sections supersede conflicting historical claims.
 
+## Search, biography and session QA — 2026-12-16
+
+- Search uses a 46 px row on small screens with separate 44 px or larger actions. Sync city and search drafts independently. A combined effect lost text typed immediately after applying a city. Use `profileExcerpt` for introductory text. Show the complete biography below the actions on mobile.
+- Open, refocus or refresh **Моите сесии** to fetch bookings without replacing draft profile edits. Clients see meeting URLs only on confirmed, free or paid bookings. Experts set HTTPS links from their chosen service. Calendar exports use the booked duration and UTF-8 byte folding. Booking emails and calendars link to the sessions panel.
+- [Session QA](docs/qa-sessions-2026-12-16.md) covers the 36 isolated checks, two SES simulator submissions, browser scope and open live tests. Keep the existing private profiles and pending bookings intact. Never infer actual customer delivery or a working conference from simulator acceptance or link display.
+
 ## Unfilled topic previews — 2026-12-16
 
 - The owner requested example entries using one existing image. Communication, finance and creative skills now have optional `preview` copy in `src/lib/personas.ts`. Reused the original fictional portrait from `public/assets/examples/portrait-5.jpg` in commit `30c0bbef`, byte for byte, as `public/assets/mentors/topic-preview.jpg`.

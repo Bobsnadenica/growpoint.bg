@@ -227,7 +227,7 @@
   gap: 8px;
 }
 .home-search label { position: relative; min-width: 0; }
-.home-search svg { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.home-search label svg { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .home-hero .home-search input[type="search"] { width: 100%; padding-left: 44px; font-size: 1rem; }
 .home-search__links {
   display: flex;
@@ -252,8 +252,6 @@
   .home-topics__grid { gap: 8px; }
 }
 @media (max-width: 375px) {
-  .home-search svg { display: none; }
-  .home-hero .home-search input[type="search"] { padding-inline: 10px; }
   .home-search__links { justify-content: start; column-gap: 16px; }
   .home-search__links a:nth-child(2) { order: 1; }
 }
